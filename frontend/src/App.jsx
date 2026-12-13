@@ -1,37 +1,65 @@
-import { useEffect } from "react";
-import API from "./apiClient/API";
+import {
+  createBrowserRouter,
+  Navigate,
+  RouterProvider,
+} from "react-router-dom";
+import Patients from "./pages/Patients";
+import PatientDetails from "./pages/PatientDetails";
+import Visits from "./pages/Visits";
+import Analytics from "./pages/Analytics";
+import Reports from "./pages/Reports";
+import AddPatient from "./pages/AddPatient";
+import MainLayout from "./Layout/MainLayout";
+import Dashboard from "./pages/Dashboard";
+import AddVisit from "./pages/AddVisit";
+
+const router = createBrowserRouter([
+  {
+    path: "/",
+    element: <MainLayout />,
+    children: [
+      {
+        index: true,
+        element: <Navigate to="/dashboard" replace />,
+      },
+      {
+        path: "dashboard",
+        element: <Dashboard />,
+      },
+      {
+        path: "patients",
+        element: <Patients />,
+      },
+      {
+        path: "patients/add",
+        element: <AddPatient />,
+      },
+      {
+        path: "patients/:patientId",
+        element: <PatientDetails />,
+      },
+      {
+        path: "visits",
+        element: <Visits />,
+      },
+      {
+        path: "visits/add",
+        element: <AddVisit />,
+      },
+      {
+        path: "analytics",
+        element: <Analytics />,
+      },
+      {
+        path: "reports",
+        element: <Reports />,
+      },
+    ],
+  },
+]);
 
 function App() {
-  useEffect(() => {
-    const testConnection = async () => {
-      try {
-        const response = await API.get("/analytics/monthly", {
-          params: {
-            month: 10,
-            year: 2026,
-          },
-        });
-
-        console.log("Backend response:", response.data);
-
-
-
-        
-      } catch (error) {
-        console.log("API Error:", error.response?.data || error.message);
-      }
-    };
-
-    testConnection();
-  }, []);
-
-  return (
-    <div>
-      <h1>MediTrack</h1>
-      <p>Testing backend connection...</p>
-
-    </div>
-  );
+  return <RouterProvider router={router} />;
 }
 
 export default App;
