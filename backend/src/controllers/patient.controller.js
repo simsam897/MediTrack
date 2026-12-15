@@ -145,31 +145,37 @@ export const updatePatient = async (req, res, next) => {
   try {
     const { patientId } = req.params;
 
-    const {
-      name,
-      dateOfBirth,
-      gender,
-      phone,
-      email,
-      address,
-      bloodGroup,
-      emergencyContactName,
-      emergencyContactPhone,
-    } = req.body;
+    // Only allow these fields to be updated
+    const allowedFields = [
+      "name",
+      "dateOfBirth",
+      "gender",
+      "phone",
+      "email",
+      "address",
+      "bloodGroup",
+      "emergencyContactName",
+      "emergencyContactPhone",
+    ];
+
+    const updateFields = {};
+
+    allowedFields.forEach((field) => {
+      if (req.body[field] !== undefined) {
+        updateFields[field] = req.body[field];
+      }
+    });
+
+    if (Object.keys(updateFields).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide at least one field to update",
+      });
+    }
 
     const updatedPatient = await Patient.findOneAndUpdate(
       { patientId },
-      {
-        name,
-        dateOfBirth,
-        gender,
-        phone,
-        email,
-        address,
-        bloodGroup,
-        emergencyContactName,
-        emergencyContactPhone,
-      },
+      { $set: updateFields },
       {
         new: true,
         runValidators: true,
@@ -179,14 +185,55 @@ export const updatePatient = async (req, res, next) => {
     if (!updatedPatient) {
       return res.status(404).json({
         success: false,
-        message: "updating patient failed",
+        message: "Patient not found",
       });
     }
 
     return res.status(200).json({
       success: true,
-      message: "patient updated successfully",
+      message: "Patient updated successfully",
       data: updatedPatient,
+    });
+  } catch (error) {
+    return res.status(400).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const deletePatient = async (req, res, next) => {
+  try {
+    const { patientId } = req.params;
+
+    // Check whether patient exists
+    const patient = await Patient.findOne({ patientId });
+
+    if (!patient) {
+      return res.status(404).json({
+        success: false,
+        message: "Patient not found",
+      });
+    }
+
+    // Check whether patient has existing visits
+    const existingVisits = await Visit.exists({
+      patient: patient._id,
+    });
+
+    if (existingVisits) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Cannot delete patient because visit records exist. Archive this patient instead.",
+      });
+    }
+
+    await Patient.findByIdAndDelete(patient._id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Patient deleted successfully",
     });
   } catch (error) {
     return res.status(500).json({
