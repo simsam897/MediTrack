@@ -12,6 +12,9 @@ import AddPatient from "./pages/AddPatient";
 import MainLayout from "./Layout/MainLayout";
 import Dashboard from "./pages/Dashboard";
 import AddVisit from "./pages/AddVisit";
+import VisitDetails from "./pages/VisitDetails";
+import EditPatient from "./pages/EditPatient";
+import EditVisit from "./pages/EditVisit";
 
 const router = createBrowserRouter([
   {
@@ -38,6 +41,11 @@ const router = createBrowserRouter([
         path: "patients/:patientId",
         element: <PatientDetails />,
       },
+
+      {
+        path: "/patients/:patientId/edit",
+        element: <EditPatient />,
+      },
       {
         path: "visits",
         element: <Visits />,
@@ -45,6 +53,15 @@ const router = createBrowserRouter([
       {
         path: "visits/add",
         element: <AddVisit />,
+      },
+
+      {
+        path: "/visits/:visitId",
+        element: <VisitDetails />,
+      },
+      {
+        path: "/visits/:visitId/edit",
+        element: <EditVisit />,
       },
       {
         path: "analytics",
