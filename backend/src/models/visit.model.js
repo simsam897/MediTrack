@@ -8,16 +8,15 @@ const medicineSchema = new mongoose.Schema(
       trim: true,
     },
     quantity: {
-      type: String,
+      type: Number,
       required: true,
-      trime: true,
+      min: 1,
     },
     actualPrice: {
       type: Number,
       required: true,
       min: 0,
     },
-
     chargedPrice: {
       type: Number,
       required: true,
@@ -27,7 +26,7 @@ const medicineSchema = new mongoose.Schema(
   { _id: false },
 );
 
-export const visitSchema = new mongoose.Schema(
+const visitSchema = new mongoose.Schema(
   {
     patient: {
       type: mongoose.Schema.Types.ObjectId,
@@ -36,24 +35,21 @@ export const visitSchema = new mongoose.Schema(
     },
     visitDate: {
       type: Date,
-      default: Date.now(),
+      default: Date.now,
     },
-
     symptoms: {
       type: [String],
       required: true,
     },
-
-    diagonsis: {
+    diagnosis: {
       type: String,
+      required: true,
       trim: true,
     },
-
     doctorNotes: {
       type: String,
       trim: true,
     },
-
     medicines: {
       type: [medicineSchema],
       default: [],
@@ -63,7 +59,6 @@ export const visitSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
-
     totalCharged: {
       type: Number,
       required: true,

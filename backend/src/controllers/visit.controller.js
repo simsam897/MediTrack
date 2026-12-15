@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { Visit } from "../models/visit.model.js";
 
 export const createVisit = async (req, res, next) => {
@@ -76,19 +77,16 @@ export const createVisit = async (req, res, next) => {
   }
 };
 
-export const getVisits = async (req, res, next) => {
+export const getAllVisits = async (req, res) => {
   try {
-    const { patientId } = req.params;
-
-    const visits = await Visit.find({ patient: patientId }).sort({
-      visitDate: -1,
-    });
+    const visits = await Visit.find()
+      .populate("patient", "name patientId phone")
+      .sort({ visitDate: -1 });
 
     return res.status(200).json({
       success: true,
-      message: "visits fetched successfully",
-      visits,
       count: visits.length,
+      visits,
     });
   } catch (error) {
     return res.status(500).json({
@@ -102,8 +100,21 @@ export const getSingleVisit = async (req, res, next) => {
   try {
     const { visitId } = req.params;
 
-    const visit = await Visit.findById(visitId);
+    // Validate MongoDB ObjectId
+    if (!mongoose.Types.ObjectId.isValid(visitId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid visit ID",
+      });
+    }
 
+    // Fetch visit and populate patient details
+    const visit = await Visit.findById(visitId).populate(
+      "patient",
+      "name patientId phone",
+    );
+
+    // Check whether visit exists
     if (!visit) {
       return res.status(404).json({
         success: false,
@@ -113,7 +124,7 @@ export const getSingleVisit = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: "visit fetched successfully",
+      message: "Visit fetched successfully",
       data: visit,
     });
   } catch (error) {
