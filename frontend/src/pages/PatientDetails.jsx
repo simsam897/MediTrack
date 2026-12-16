@@ -24,7 +24,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 
-import { fetchPatientProfile } from "../features/patients/patientSlice";
+import { fetchPatientProfile } from "../features/patients/PatientSlice";
 
 function PatientDetails() {
   const { patientId } = useParams();

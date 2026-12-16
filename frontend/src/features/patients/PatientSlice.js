@@ -6,11 +6,10 @@ export const createPatient = createAsyncThunk(
   async (patientData, thunkAPI) => {
     try {
       const response = await API.post("/patient/create", patientData);
-
       return response.data;
     } catch (error) {
       return thunkAPI.rejectWithValue(
-        error.response?.data?.message || "failed to create patient",
+        error.response?.data?.message || "Failed to create patient",
       );
     }
   },
@@ -21,7 +20,6 @@ export const fetchPatientProfile = createAsyncThunk(
   async (patientId, thunkAPI) => {
     try {
       const response = await API.get(`/patient/${patientId}/profile`);
-
       return response.data.data;
     } catch (error) {
       return thunkAPI.rejectWithValue(
@@ -36,7 +34,6 @@ export const fetchPatients = createAsyncThunk(
   async (_, thunkAPI) => {
     try {
       const response = await API.get("/patient/get-patients");
-
       return response.data.data.patients;
     } catch (error) {
       return thunkAPI.rejectWithValue(
@@ -54,7 +51,6 @@ export const updatePatient = createAsyncThunk(
         `/patient/${patientId}/update`,
         patientData,
       );
-
       return response.data.data;
     } catch (error) {
       return thunkAPI.rejectWithValue(
@@ -82,41 +78,66 @@ export const deletePatient = createAsyncThunk(
   },
 );
 
+// Supports common API response shapes.
+const getPatientFromResponse = (response) => {
+  return (
+    response?.data?.patient ||
+    response?.data?.data?.patient ||
+    response?.data?.data ||
+    response?.patient ||
+    response?.data ||
+    response
+  );
+};
+
+const initialState = {
+  patients: [],
+  createPatient: null,
+  loading: false,
+  error: null,
+
+  fetchLoading: false,
+  fetchError: null,
+
+  patientProfile: null,
+  profileLoading: false,
+  profileError: null,
+
+  updateLoading: false,
+  updateError: null,
+  updateSuccess: false,
+
+  deleteLoading: false,
+  deleteError: null,
+  deleteSuccess: false,
+};
+
 const patientSlice = createSlice({
   name: "patients",
-  initialState: {
-    patients: [],
-    createPatient: null,
-    loading: false,
-    error: null,
-    fetchLoading: false,
-    fetchError: null,
-
-    patientProfile: null,
-    profileLoading: false,
-    profileError: null,
-
-    updateLoading: false,
-    updateError: null,
-    updateSuccess: false,
-
-    deleteLoading: false,
-    deleteError: null,
-    deleteSuccess: false,
-  },
+  initialState,
 
   reducers: {},
 
   extraReducers: (builder) => {
     builder
-
+      // CREATE PATIENT
       .addCase(createPatient.pending, (state) => {
-        ((state.loading = true), (state.error = null));
+        state.loading = true;
+        state.error = null;
       })
 
       .addCase(createPatient.fulfilled, (state, action) => {
         state.loading = false;
         state.createPatient = action.payload;
+
+        const newPatient = getPatientFromResponse(action.payload);
+
+        if (
+          newPatient?._id &&
+          !state.patients.some((patient) => patient._id === newPatient._id)
+        ) {
+          state.patients.unshift(newPatient);
+        }
       })
 
       .addCase(createPatient.rejected, (state, action) => {
@@ -124,6 +145,7 @@ const patientSlice = createSlice({
         state.error = action.payload;
       })
 
+      // FETCH PATIENTS
       .addCase(fetchPatients.pending, (state) => {
         state.fetchLoading = true;
         state.fetchError = null;
@@ -139,6 +161,7 @@ const patientSlice = createSlice({
         state.fetchError = action.payload;
       })
 
+      // PATIENT PROFILE
       .addCase(fetchPatientProfile.pending, (state) => {
         state.profileLoading = true;
         state.profileError = null;
@@ -155,6 +178,7 @@ const patientSlice = createSlice({
         state.profileError = action.payload;
       })
 
+      // UPDATE PATIENT
       .addCase(updatePatient.pending, (state) => {
         state.updateLoading = true;
         state.updateError = null;
@@ -186,6 +210,7 @@ const patientSlice = createSlice({
         state.updateSuccess = false;
       })
 
+      // DELETE PATIENT
       .addCase(deletePatient.pending, (state) => {
         state.deleteLoading = true;
         state.deleteError = null;
@@ -198,12 +223,10 @@ const patientSlice = createSlice({
 
         const deletedPatientId = action.payload.patientId;
 
-        // Remove patient from Redux list
         state.patients = state.patients.filter(
           (patient) => patient.patientId !== deletedPatientId,
         );
 
-        // Clear profile if the deleted patient is currently open
         if (state.patientProfile?.patient?.patientId === deletedPatientId) {
           state.patientProfile = null;
         }
