@@ -3,6 +3,7 @@ import patientReducer from "../features/patients/PatientSlice";
 import visitReducer from "../features/visits/visitSlice";
 import dashboardReducer from "../features/dashboard/dashboardSlice";
 import analyticsReducer from "../features/analytics/analyticsSlice";
+import reportsReducer from "../features/reports/reportsSlice";
 
 export const store = configureStore({
   reducer: {
@@ -10,5 +11,6 @@ export const store = configureStore({
     visits: visitReducer,
     dashboard: dashboardReducer,
     analytics: analyticsReducer,
+    reports: reportsReducer,
   },
 });
