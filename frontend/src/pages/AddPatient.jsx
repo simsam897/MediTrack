@@ -16,7 +16,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { createPatient } from "../features/patients/patientSlice"; 
+import { createPatient } from "../features/patients/PatientSlice";
 
 function AddPatient() {
   const navigate = useNavigate();
