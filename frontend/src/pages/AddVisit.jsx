@@ -63,7 +63,7 @@ const getCreatedPatient = (response) => {
 const AddVisit = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
-
+  const [patientSuccess, setPatientSuccess] = useState("");
   const { patients, fetchLoading } = useSelector((state) => state.patients);
 
   const [formData, setFormData] = useState({
@@ -146,36 +146,46 @@ const AddVisit = () => {
 
   const handlePatientSubmit = async (e) => {
     e.preventDefault();
+
     setPatientError("");
+    setPatientSuccess("");
 
     try {
       setCreatingPatient(true);
 
-      // 1. Register patient
+      // 1. Create patient
       const response = await dispatch(createPatient(patientForm)).unwrap();
 
-      // 2. Extract newly registered patient
-      const newPatient = getCreatedPatient(response);
+      // 2. Extract patient from API response
+      const newPatient = response?.data;
 
       if (!newPatient?._id) {
-        throw new Error(
-          "Patient was registered, but the API did not return the patient ID. Check your createPatient controller response.",
-        );
+        throw new Error("Patient ID not received from server.");
       }
 
-      // 3. Refresh Redux patient list
+      // 3. Refresh patient list
       await dispatch(fetchPatients()).unwrap();
 
-      // 4. Automatically select the new patient
+      // 4. Automatically select newly created patient
       setFormData((prev) => ({
         ...prev,
         patient: newPatient._id,
       }));
 
-      // 5. Close and reset modal
+      // 5. Show success notification
+      setPatientSuccess("Patient registered successfully!");
+
+      // 6. Reset patient form
       setPatientForm({ ...initialPatient });
-      setShowPatientModal(false);
+
+      // 7. Close modal after 1.5 seconds
+      setTimeout(() => {
+        setShowPatientModal(false);
+        setPatientSuccess("");
+      }, 1500);
     } catch (error) {
+      console.error("Patient registration error:", error);
+
       setPatientError(
         typeof error === "string"
           ? error
@@ -873,6 +883,28 @@ const AddVisit = () => {
                   {patientError}
                 </div>
               )}
+
+              {/* PATIENT SUCCESS */}
+
+              <AnimatePresence>
+                {patientSuccess && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    className="mb-5 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm font-medium text-green-700"
+                  >
+                    <CheckCircle2 size={21} className="shrink-0" />
+
+                    <div>
+                      <p>{patientSuccess}</p>
+                      <p className="mt-1 text-xs text-green-600">
+                        Patient has been added to the patient list.
+                      </p>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <form onSubmit={handlePatientSubmit} className="space-y-5">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
