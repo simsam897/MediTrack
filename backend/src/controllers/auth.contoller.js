@@ -1,6 +1,6 @@
 import Auth from "../models/auth.model.js";
 import { encryptData } from "../utils/encryption.js";
-import { generateToken } from "../utils/verifyToken.js";
+import { generateToken } from "../utils/jsonwebtoken.js";
 export const createStaff = async (req, res, next) => {
   try {
     const {
@@ -306,6 +306,51 @@ export const updateUser = async (req, res, next) => {
     next(error);
   }
 };
+
+
+export const getCurrentUser = async (req, res, next) => {
+  try {
+    const user = req.user;
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Current user fetched successfully",
+      data: user,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAllStaff = async (req, res, next) => {
+  try {
+    // Find all users except admins
+    const staff = await Auth.find({
+      role: { $ne: "admin" },
+    })
+      .select(
+        "userName email phone dateOfBirth gender profilePicture address city state pinCode employeeId joiningDate specialization role isActive mustChangePassword createdAt"
+      )
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      message: "Staff members fetched successfully",
+      count: staff.length,
+      data: staff,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 
 export const logout = async (req, res, next) => {
   try {
