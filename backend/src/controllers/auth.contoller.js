@@ -1,0 +1,325 @@
+import Auth from "../models/auth.model.js";
+import { encryptData } from "../utils/encryption.js";
+import { generateToken } from "../utils/verifyToken.js";
+export const createStaff = async (req, res, next) => {
+  try {
+    const {
+      userName,
+      email,
+      phone,
+      dateOfBirth,
+      gender,
+      aadhaarNumber,
+      panNumber,
+      address,
+      city,
+      state,
+      pinCode,
+      employeeId,
+      joiningDate,
+      specialization,
+      password,
+      role,
+    } = req.body;
+
+    // 1. Required field validation
+    if (!userName || !email || !phone || !password || !role) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide all required fields",
+      });
+    }
+
+    // 2. Validate roles
+    const allowedRoles = ["admin", "doctor", "receptionist", "accountant"];
+
+    if (!allowedRoles.includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid staff role",
+      });
+    }
+
+    // 3. Check existing email
+    const existingUser = await Auth.findOne({
+      email: email.toLowerCase(),
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: "Email already registered",
+      });
+    }
+
+    // 4. Encrypt sensitive information
+    const encryptedAadhaar = aadhaarNumber
+      ? encryptData(aadhaarNumber)
+      : undefined;
+
+    const encryptedPan = panNumber ? encryptData(panNumber) : undefined;
+
+    // 5. Create staff
+    const newStaff = await Auth.create({
+      userName,
+      email: email.toLowerCase(),
+      phone,
+      dateOfBirth,
+      gender,
+
+      aadhaarNumber: encryptedAadhaar,
+      panNumber: encryptedPan,
+
+      address,
+      city,
+      state,
+      pinCode,
+
+      employeeId,
+      joiningDate,
+      specialization,
+
+      password,
+      role,
+
+      mustChangePassword: true,
+    });
+
+    // 6. Send response
+    return res.status(201).json({
+      success: true,
+      message: "Staff registered successfully",
+      data: {
+        _id: newStaff._id,
+        userName: newStaff.userName,
+        email: newStaff.email,
+        phone: newStaff.phone,
+        role: newStaff.role,
+        employeeId: newStaff.employeeId,
+        mustChangePassword: newStaff.mustChangePassword,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const signin = async (req, res, next) => {
+  try {
+    const { email, password } = req.body;
+
+    // 1. Validate required fields
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Email and password are required",
+      });
+    }
+
+    // 2. Find user and explicitly include password
+    const user = await Auth.findOne({
+      email: email.toLowerCase().trim(),
+    }).select("+password");
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password",
+      });
+    }
+
+    // 3. Check whether account is active
+    if (!user.isActive) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been deactivated",
+      });
+    }
+
+    // 4. Compare entered password with hashed password
+    const isPasswordValid = await user.comparedPassword(password);
+
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password",
+      });
+    }
+
+    // 5. Generate JWT
+    const token = generateToken(user._id, user.userName, user.email, user.role);
+
+    // 6. Store JWT in HTTP-only cookie
+    res.cookie("access_token", token, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "none",
+      maxAge: 24 * 60 * 60 * 1000,
+    });
+
+    // 7. Send response
+    return res.status(200).json({
+      success: true,
+      message: "Signin successful",
+      data: {
+        _id: user._id,
+        userName: user.userName,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        profilePicture: user.profilePicture,
+        mustChangePassword: user.mustChangePassword,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateUser = async (req, res, next) => {
+  try {
+    const { userId } = req.params;
+
+    const {
+      userName,
+      email,
+      phone,
+      dateOfBirth,
+      gender,
+      aadhaarNumber,
+      panNumber,
+      address,
+      city,
+      state,
+      pinCode,
+      employeeId,
+      joiningDate,
+      specialization,
+      profilePicture,
+      role,
+    } = req.body;
+
+    // 1. Find the user we want to update
+    const user = await Auth.findById(userId);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "Staff member not found",
+      });
+    }
+
+    // 2. Prevent admin from changing their own role
+    if (
+      user._id.toString() === req.user._id.toString() &&
+      role &&
+      role !== user.role
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot change your own role",
+      });
+    }
+
+    // 3. Check whether the new email already exists
+    if (email) {
+      const existingUser = await Auth.findOne({
+        email: email.toLowerCase().trim(),
+        _id: { $ne: userId },
+      });
+
+      if (existingUser) {
+        return res.status(409).json({
+          success: false,
+          message: "Email already registered",
+        });
+      }
+
+      user.email = email.toLowerCase().trim();
+    }
+
+    // 4. Update normal user fields
+    if (userName !== undefined) user.userName = userName;
+    if (phone !== undefined) user.phone = phone;
+    if (dateOfBirth !== undefined) user.dateOfBirth = dateOfBirth;
+    if (gender !== undefined) user.gender = gender;
+    if (address !== undefined) user.address = address;
+    if (city !== undefined) user.city = city;
+    if (state !== undefined) user.state = state;
+    if (pinCode !== undefined) user.pinCode = pinCode;
+    if (employeeId !== undefined) user.employeeId = employeeId;
+    if (joiningDate !== undefined) user.joiningDate = joiningDate;
+    if (specialization !== undefined) user.specialization = specialization;
+    if (profilePicture !== undefined) user.profilePicture = profilePicture;
+
+    // 5. Encrypt sensitive information before updating
+    if (aadhaarNumber !== undefined) {
+      user.aadhaarNumber = aadhaarNumber
+        ? encryptData(aadhaarNumber)
+        : undefined;
+    }
+
+    if (panNumber !== undefined) {
+      user.panNumber = panNumber ? encryptData(panNumber) : undefined;
+    }
+
+    // 6. Allow admin to change another staff member's role
+    if (role !== undefined) {
+      const allowedRoles = ["admin", "doctor", "receptionist", "accountant"];
+
+      if (!allowedRoles.includes(role)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid staff role",
+        });
+      }
+
+      user.role = role;
+    }
+
+    // 7. Save updated user
+    await user.save();
+
+    // 8. Send response
+    return res.status(200).json({
+      success: true,
+      message: "User details updated successfully",
+      data: {
+        _id: user._id,
+        userName: user.userName,
+        email: user.email,
+        phone: user.phone,
+        gender: user.gender,
+        dateOfBirth: user.dateOfBirth,
+        address: user.address,
+        city: user.city,
+        state: user.state,
+        pinCode: user.pinCode,
+        employeeId: user.employeeId,
+        joiningDate: user.joiningDate,
+        specialization: user.specialization,
+        profilePicture: user.profilePicture,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const logout = async (req, res, next) => {
+  try {
+    res.clearCookie("access_token", {
+      httpOnly: true,
+      secure: true,
+      sameSite: "none",
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Logout successful",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
