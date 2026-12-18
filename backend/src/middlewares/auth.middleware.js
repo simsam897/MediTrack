@@ -1,5 +1,5 @@
 import Auth from "../models/auth.model.js";
-import { verifyToken as verifyJwt } from "../utils/verifyToken.js";
+import { verifyToken as verifyJwt } from "../utils/jsonwebtoken.js";
 
 // Authentication middleware
 export const verifyToken = async (req, res, next) => {
@@ -74,7 +74,3 @@ export const authorizeRoles = (...allowedRoles) => {
     next();
   };
 };
-
-
-
-
