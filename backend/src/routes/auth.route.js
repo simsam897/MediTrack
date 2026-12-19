@@ -14,8 +14,8 @@ const router = express.Router();
 router.post("/signup", createStaff);
 router.post("/signin", signin);
 router.post("/logout", logout);
-router.get("/get-currentuser", getCurrentUser);
-router.get("/getallstaff", getAllStaff);
+router.get("/get-currentuser", verifyToken, getCurrentUser);
+router.get("/getallstaff", verifyToken, getAllStaff);
 
 router.patch(
   "/:userId/update",
