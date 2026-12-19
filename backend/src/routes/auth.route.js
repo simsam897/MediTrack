@@ -4,6 +4,7 @@ import {
   createStaff,
   getAllStaff,
   getCurrentUser,
+  getStaffById,
   logout,
   signin,
   updateUser,
@@ -12,17 +13,24 @@ import { authorizeRoles, verifyToken } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
-router.post("/signup", createStaff);
+router.post("/create-staff", verifyToken, authorizeRoles("admin"), createStaff);
 router.post("/signin", signin);
 router.post("/logout", logout);
 router.get("/get-currentuser", verifyToken, getCurrentUser);
-router.get("/getallstaff", verifyToken, getAllStaff);
+router.get("/getallstaff", verifyToken, authorizeRoles("admin"), getAllStaff);
 
 router.patch(
   "/:userId/update",
   verifyToken,
   authorizeRoles("admin"),
   updateUser,
+);
+
+router.get(
+  "/staff/:userId",
+  verifyToken,
+  authorizeRoles("admin"),
+  getStaffById,
 );
 
 router.patch("/change-password", verifyToken, changePassword);

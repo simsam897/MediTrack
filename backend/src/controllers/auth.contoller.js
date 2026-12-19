@@ -1,6 +1,7 @@
 import Auth from "../models/auth.model.js";
 import { encryptData } from "../utils/encryption.js";
 import { generateToken } from "../utils/jsonwebtoken.js";
+import mongoose from "mongoose";
 export const createStaff = async (req, res, next) => {
   try {
     const {
@@ -150,11 +151,13 @@ export const signin = async (req, res, next) => {
     const token = generateToken(user._id, user.userName, user.email, user.role);
 
     // 6. Store JWT in HTTP-only cookie
+
     res.cookie("access_token", token, {
       httpOnly: true,
-      secure: true,
-      sameSite: "none",
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
       maxAge: 24 * 60 * 60 * 1000,
+      path: "/",
     });
 
     // 7. Send response
@@ -307,7 +310,6 @@ export const updateUser = async (req, res, next) => {
   }
 };
 
-
 export const getCurrentUser = async (req, res, next) => {
   try {
     const user = req.user;
@@ -336,7 +338,7 @@ export const getAllStaff = async (req, res, next) => {
       role: { $ne: "admin" },
     })
       .select(
-        "userName email phone dateOfBirth gender profilePicture address city state pinCode employeeId joiningDate specialization role isActive mustChangePassword createdAt"
+        "userName email phone dateOfBirth gender profilePicture address city state pinCode employeeId joiningDate specialization role isActive mustChangePassword createdAt",
       )
       .sort({ createdAt: -1 });
 
@@ -351,15 +353,14 @@ export const getAllStaff = async (req, res, next) => {
   }
 };
 
-
 export const logout = async (req, res, next) => {
   try {
     res.clearCookie("access_token", {
       httpOnly: true,
-      secure: true,
-      sameSite: "none",
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      path: "/",
     });
-
     return res.status(200).json({
       success: true,
       message: "Logout successful",
@@ -368,10 +369,6 @@ export const logout = async (req, res, next) => {
     next(error);
   }
 };
-
-
-
-
 
 export const changePassword = async (req, res, next) => {
   try {
@@ -443,6 +440,41 @@ export const changePassword = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: "Password changed successfully",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getStaffById = async (req, res, next) => {
+  try {
+    const { userId } = req.params;
+
+    // 1. Validate MongoDB ObjectId
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid staff ID",
+      });
+    }
+
+    // 2. Find staff
+    const staff = await Auth.findById(userId).select(
+      "userName email phone dateOfBirth gender profilePicture address city state pinCode employeeId joiningDate specialization role isActive mustChangePassword createdAt",
+    );
+
+    // 3. Check staff exists
+    if (!staff) {
+      return res.status(404).json({
+        success: false,
+        message: "Staff member not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Staff details fetched successfully",
+      data: staff,
     });
   } catch (error) {
     next(error);
