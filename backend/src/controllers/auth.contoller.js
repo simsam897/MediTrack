@@ -368,3 +368,83 @@ export const logout = async (req, res, next) => {
     next(error);
   }
 };
+
+
+
+
+
+export const changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    // 1. Check required fields
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide all password fields",
+      });
+    }
+
+    // 2. Check whether new password and confirm password match
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password and confirm password do not match",
+      });
+    }
+
+    // 3. Check minimum password length
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 6 characters long",
+      });
+    }
+
+    // 4. Find logged-in user and explicitly fetch password
+    const user = await Auth.findById(req.user._id).select("+password");
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    // 5. Verify current password
+    const isPasswordValid = await user.comparedPassword(currentPassword);
+
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        success: false,
+        message: "Current password is incorrect",
+      });
+    }
+
+    // 6. Prevent using the same password again
+    const isSamePassword = await user.comparedPassword(newPassword);
+
+    if (isSamePassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be different from current password",
+      });
+    }
+
+    // 7. Update password
+    user.password = newPassword;
+
+    // 8. User has completed the required password change
+    user.mustChangePassword = false;
+
+    // 9. Save user (pre-save hook automatically hashes password)
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Password changed successfully",
+    });
+  } catch (error) {
+    next(error);
+  }
+};

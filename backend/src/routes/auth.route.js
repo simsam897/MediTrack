@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  changePassword,
   createStaff,
   getAllStaff,
   getCurrentUser,
@@ -23,4 +24,7 @@ router.patch(
   authorizeRoles("admin"),
   updateUser,
 );
+
+router.patch("/change-password", verifyToken, changePassword);
+
 export default router;
