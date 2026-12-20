@@ -480,3 +480,141 @@ export const getStaffById = async (req, res, next) => {
     next(error);
   }
 };
+
+export const updateStaffStatus = async (req, res, next) => {
+  try {
+    const { userId } = req.params;
+    const { isActive } = req.body;
+
+    // 1. Validate staff ID
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid staff ID",
+      });
+    }
+
+    // 2. Validate isActive
+    if (typeof isActive !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid account status",
+      });
+    }
+
+    // 3. Prevent admin from deactivating their own account
+    if (req.user._id.toString() === userId && isActive === false) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot deactivate your own account",
+      });
+    }
+
+    // 4. Find staff member
+    const staff = await Auth.findById(userId);
+
+    if (!staff) {
+      return res.status(404).json({
+        success: false,
+        message: "Staff member not found",
+      });
+    }
+
+    // 5. Prevent changing another admin's account
+    if (staff.role === "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "You cannot change another admin's account status",
+      });
+    }
+
+    // 6. Update account status
+    staff.isActive = isActive;
+
+    await staff.save();
+
+    // 7. Send response
+    return res.status(200).json({
+      success: true,
+      message: isActive
+        ? "Staff account activated successfully"
+        : "Staff account deactivated successfully",
+      data: {
+        _id: staff._id,
+        userName: staff.userName,
+        email: staff.email,
+        role: staff.role,
+        isActive: staff.isActive,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const resetStaffPassword = async (req, res, next) => {
+  try {
+    // 1. Get staff ID from URL
+    const { userId } = req.params;
+
+    // 2. Get new password from request body
+    const { newPassword } = req.body;
+
+    // 3. Validate MongoDB ID
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid staff ID",
+      });
+    }
+
+    // 4. Validate new password
+    if (typeof newPassword !== "string" || newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 6 characters long",
+      });
+    }
+
+    // 5. Prevent admin from resetting their own password here
+    if (req.user._id.toString() === userId) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot reset your own password using this endpoint",
+      });
+    }
+
+    // 6. Find staff member
+    const staff = await Auth.findById(userId);
+
+    if (!staff) {
+      return res.status(404).json({
+        success: false,
+        message: "Staff member not found",
+      });
+    }
+
+    // 7. Prevent resetting another admin's password
+    if (staff.role === "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "You cannot reset another admin's password",
+      });
+    }
+
+    // 8. Update password and force password change
+    staff.password = newPassword;
+    staff.mustChangePassword = true;
+
+    await staff.save();
+
+    // 9. Send response
+    return res.status(200).json({
+      success: true,
+      message:
+        "Staff password reset successfully. They must change it after login.",
+    });
+  } catch (error) {
+    next(error);
+  }
+};

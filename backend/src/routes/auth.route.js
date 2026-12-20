@@ -6,7 +6,9 @@ import {
   getCurrentUser,
   getStaffById,
   logout,
+  resetStaffPassword,
   signin,
+  updateStaffStatus,
   updateUser,
 } from "../controllers/auth.contoller.js";
 import { authorizeRoles, verifyToken } from "../middlewares/auth.middleware.js";
@@ -33,6 +35,19 @@ router.get(
   getStaffById,
 );
 
+router.patch(
+  "/:userId/status",
+  verifyToken,
+  authorizeRoles("admin"),
+  updateStaffStatus,
+);
+
 router.patch("/change-password", verifyToken, changePassword);
+router.patch(
+  "/:userId/reset-password",
+  verifyToken,
+  authorizeRoles("admin"),
+  resetStaffPassword,
+);
 
 export default router;
