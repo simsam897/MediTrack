@@ -1,10 +1,8 @@
+import mongoose from "mongoose";
 import Auth from "../models/auth.model.js";
 import { encryptData } from "../utils/encryption.js";
 import { generateToken } from "../utils/jsonwebtoken.js";
-<<<<<<< HEAD
-import mongoose from "mongoose";
-=======
->>>>>>> c09a87b37ee061e784eb4837cbbc6db356bd95e1
+
 export const createStaff = async (req, res, next) => {
   try {
     const {
@@ -70,22 +68,17 @@ export const createStaff = async (req, res, next) => {
       phone,
       dateOfBirth,
       gender,
-
       aadhaarNumber: encryptedAadhaar,
       panNumber: encryptedPan,
-
       address,
       city,
       state,
       pinCode,
-
       employeeId,
       joiningDate,
       specialization,
-
       password,
       role,
-
       mustChangePassword: true,
     });
 
@@ -150,11 +143,10 @@ export const signin = async (req, res, next) => {
       });
     }
 
-    // 5. Generate JWT
-    const token = generateToken(user._id, user.userName, user.email, user.role);
+    // 5. Generate JWT (correct argument order)
+    const token = generateToken(user._id, user.email, user.userName, user.role);
 
     // 6. Store JWT in HTTP-only cookie
-
     res.cookie("access_token", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -205,7 +197,15 @@ export const updateUser = async (req, res, next) => {
       role,
     } = req.body;
 
-    // 1. Find the user we want to update
+    // 1. Validate MongoDB ID
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid staff ID",
+      });
+    }
+
+    // 2. Find the user we want to update
     const user = await Auth.findById(userId);
 
     if (!user) {
@@ -215,7 +215,7 @@ export const updateUser = async (req, res, next) => {
       });
     }
 
-    // 2. Prevent admin from changing their own role
+    // 3. Prevent admin from changing their own role
     if (
       user._id.toString() === req.user._id.toString() &&
       role &&
@@ -227,7 +227,7 @@ export const updateUser = async (req, res, next) => {
       });
     }
 
-    // 3. Check whether the new email already exists
+    // 4. Check whether the new email already exists
     if (email) {
       const existingUser = await Auth.findOne({
         email: email.toLowerCase().trim(),
@@ -244,7 +244,7 @@ export const updateUser = async (req, res, next) => {
       user.email = email.toLowerCase().trim();
     }
 
-    // 4. Update normal user fields
+    // 5. Update normal user fields
     if (userName !== undefined) user.userName = userName;
     if (phone !== undefined) user.phone = phone;
     if (dateOfBirth !== undefined) user.dateOfBirth = dateOfBirth;
@@ -258,7 +258,7 @@ export const updateUser = async (req, res, next) => {
     if (specialization !== undefined) user.specialization = specialization;
     if (profilePicture !== undefined) user.profilePicture = profilePicture;
 
-    // 5. Encrypt sensitive information before updating
+    // 6. Encrypt sensitive information before updating
     if (aadhaarNumber !== undefined) {
       user.aadhaarNumber = aadhaarNumber
         ? encryptData(aadhaarNumber)
@@ -269,7 +269,7 @@ export const updateUser = async (req, res, next) => {
       user.panNumber = panNumber ? encryptData(panNumber) : undefined;
     }
 
-    // 6. Allow admin to change another staff member's role
+    // 7. Allow admin to change another staff member's role
     if (role !== undefined) {
       const allowedRoles = ["admin", "doctor", "receptionist", "accountant"];
 
@@ -283,10 +283,10 @@ export const updateUser = async (req, res, next) => {
       user.role = role;
     }
 
-    // 7. Save updated user
+    // 8. Save updated user
     await user.save();
 
-    // 8. Send response
+    // 9. Send response
     return res.status(200).json({
       success: true,
       message: "User details updated successfully",
@@ -313,10 +313,6 @@ export const updateUser = async (req, res, next) => {
   }
 };
 
-<<<<<<< HEAD
-=======
-
->>>>>>> c09a87b37ee061e784eb4837cbbc6db356bd95e1
 export const getCurrentUser = async (req, res, next) => {
   try {
     const user = req.user;
@@ -340,23 +336,100 @@ export const getCurrentUser = async (req, res, next) => {
 
 export const getAllStaff = async (req, res, next) => {
   try {
-    // Find all users except admins
-    const staff = await Auth.find({
-      role: { $ne: "admin" },
-    })
-      .select(
-<<<<<<< HEAD
-        "userName email phone dateOfBirth gender profilePicture address city state pinCode employeeId joiningDate specialization role isActive mustChangePassword createdAt",
-=======
-        "userName email phone dateOfBirth gender profilePicture address city state pinCode employeeId joiningDate specialization role isActive mustChangePassword createdAt"
->>>>>>> c09a87b37ee061e784eb4837cbbc6db356bd95e1
-      )
-      .sort({ createdAt: -1 });
+    // 1. Get query parameters
+    const { search, role, isActive, page = 1, limit = 10 } = req.query;
 
+    // 2. Convert pagination values into numbers
+    const currentPage = Number(page);
+    const pageLimit = Number(limit);
+
+    // 3. Validate pagination
+    if (
+      !Number.isInteger(currentPage) ||
+      !Number.isInteger(pageLimit) ||
+      currentPage < 1 ||
+      pageLimit < 1 ||
+      pageLimit > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid page or limit value",
+      });
+    }
+
+    // 4. Create base query (exclude admins)
+    const query = {
+      role: { $ne: "admin" },
+    };
+
+    // 5. Search by username, email or employee ID
+    if (search && search.trim()) {
+      const searchRegex = new RegExp(search.trim(), "i");
+
+      query.$or = [
+        { userName: searchRegex },
+        { email: searchRegex },
+        { employeeId: searchRegex },
+      ];
+    }
+
+    // 6. Filter by role
+    if (role) {
+      const allowedRoles = ["doctor", "receptionist", "accountant"];
+
+      if (!allowedRoles.includes(role)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid staff role",
+        });
+      }
+
+      query.role = role;
+    }
+
+    // 7. Filter by account status
+    if (isActive !== undefined) {
+      if (isActive !== "true" && isActive !== "false") {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid account status",
+        });
+      }
+
+      query.isActive = isActive === "true";
+    }
+
+    // 8. Calculate skip value
+    const skip = (currentPage - 1) * pageLimit;
+
+    // 9. Fetch staff and total matching count
+    const [staff, totalStaff] = await Promise.all([
+      Auth.find(query)
+        .select(
+          "userName email phone dateOfBirth gender profilePicture address city state pinCode employeeId joiningDate specialization role isActive mustChangePassword createdAt",
+        )
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(pageLimit),
+
+      Auth.countDocuments(query),
+    ]);
+
+    // 10. Calculate total pages
+    const totalPages = Math.ceil(totalStaff / pageLimit);
+
+    // 11. Send response
     return res.status(200).json({
       success: true,
       message: "Staff members fetched successfully",
-      count: staff.length,
+      pagination: {
+        totalStaff,
+        currentPage,
+        totalPages,
+        pageLimit,
+        hasNextPage: currentPage < totalPages,
+        hasPrevPage: currentPage > 1,
+      },
       data: staff,
     });
   } catch (error) {
@@ -364,10 +437,6 @@ export const getAllStaff = async (req, res, next) => {
   }
 };
 
-<<<<<<< HEAD
-=======
-
->>>>>>> c09a87b37ee061e784eb4837cbbc6db356bd95e1
 export const logout = async (req, res, next) => {
   try {
     res.clearCookie("access_token", {
@@ -376,6 +445,7 @@ export const logout = async (req, res, next) => {
       sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
       path: "/",
     });
+
     return res.status(200).json({
       success: true,
       message: "Logout successful",
@@ -572,10 +642,18 @@ export const resetStaffPassword = async (req, res, next) => {
     // 1. Get staff ID from URL
     const { userId } = req.params;
 
-    // 2. Get new password from request body
+    // 2. Check request body
+    if (!req.body) {
+      return res.status(400).json({
+        success: false,
+        message: "Request body is missing",
+      });
+    }
+
+    // 3. Get new password from request body
     const { newPassword } = req.body;
 
-    // 3. Validate MongoDB ID
+    // 4. Validate MongoDB ID
     if (!mongoose.Types.ObjectId.isValid(userId)) {
       return res.status(400).json({
         success: false,
@@ -583,7 +661,7 @@ export const resetStaffPassword = async (req, res, next) => {
       });
     }
 
-    // 4. Validate new password
+    // 5. Validate new password
     if (typeof newPassword !== "string" || newPassword.length < 6) {
       return res.status(400).json({
         success: false,
@@ -591,7 +669,7 @@ export const resetStaffPassword = async (req, res, next) => {
       });
     }
 
-    // 5. Prevent admin from resetting their own password here
+    // 6. Prevent admin from resetting their own password here
     if (req.user._id.toString() === userId) {
       return res.status(400).json({
         success: false,
@@ -599,7 +677,7 @@ export const resetStaffPassword = async (req, res, next) => {
       });
     }
 
-    // 6. Find staff member
+    // 7. Find staff member
     const staff = await Auth.findById(userId);
 
     if (!staff) {
@@ -609,7 +687,7 @@ export const resetStaffPassword = async (req, res, next) => {
       });
     }
 
-    // 7. Prevent resetting another admin's password
+    // 8. Prevent resetting another admin's password
     if (staff.role === "admin") {
       return res.status(403).json({
         success: false,
@@ -617,13 +695,13 @@ export const resetStaffPassword = async (req, res, next) => {
       });
     }
 
-    // 8. Update password and force password change
+    // 9. Update password and force password change
     staff.password = newPassword;
     staff.mustChangePassword = true;
 
     await staff.save();
 
-    // 9. Send response
+    // 10. Send response
     return res.status(200).json({
       success: true,
       message:

@@ -1,6 +1,7 @@
+
 import express from "express";
+
 import {
-<<<<<<< HEAD
   changePassword,
   createStaff,
   getAllStaff,
@@ -10,63 +11,86 @@ import {
   resetStaffPassword,
   signin,
   updateStaffStatus,
-=======
-  createStaff,
-  getAllStaff,
-  getCurrentUser,
-  logout,
-  signin,
->>>>>>> c09a87b37ee061e784eb4837cbbc6db356bd95e1
   updateUser,
 } from "../controllers/auth.contoller.js";
-import { authorizeRoles, verifyToken } from "../middlewares/auth.middleware.js";
+
+import {
+  authorizeRoles,
+  verifyToken,
+} from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
-<<<<<<< HEAD
-router.post("/create-staff", verifyToken, authorizeRoles("admin"), createStaff);
-router.post("/signin", signin);
-router.post("/logout", logout);
-router.get("/get-currentuser", verifyToken, getCurrentUser);
-router.get("/getallstaff", verifyToken, authorizeRoles("admin"), getAllStaff);
-=======
-router.post("/signup", createStaff);
-router.post("/signin", signin);
-router.post("/logout", logout);
-router.get("/get-currentuser", getCurrentUser);
-router.get("/getallstaff", getAllStaff);
->>>>>>> c09a87b37ee061e784eb4837cbbc6db356bd95e1
+// Create staff (Admin only)
+router.post(
+  "/create-staff",
+  verifyToken,
+  authorizeRoles("admin"),
+  createStaff
+);
 
+// Authentication
+router.post("/signin", signin);
+router.post("/logout", logout);
+
+// Current logged-in user
+router.get("/get-currentuser", verifyToken, getCurrentUser);
+
+// Get all staff (Admin only)
+router.get(
+  "/getallstaff",
+  verifyToken,
+  authorizeRoles("admin"),
+  getAllStaff
+);
+
+// Update staff details (Admin only)
 router.patch(
   "/:userId/update",
   verifyToken,
   authorizeRoles("admin"),
-  updateUser,
+  updateUser
 );
-<<<<<<< HEAD
 
+// Get staff by ID (Admin only)
 router.get(
   "/staff/:userId",
   verifyToken,
   authorizeRoles("admin"),
-  getStaffById,
+  getStaffById
 );
 
+// Activate / Deactivate staff (Admin only)
 router.patch(
   "/:userId/status",
   verifyToken,
   authorizeRoles("admin"),
-  updateStaffStatus,
+  updateStaffStatus
 );
 
-router.patch("/change-password", verifyToken, changePassword);
+// Change own password
+router.patch(
+  "/change-password",
+  verifyToken,
+  changePassword
+);
+
+// Reset staff password (Admin only)
 router.patch(
   "/:userId/reset-password",
   verifyToken,
   authorizeRoles("admin"),
-  resetStaffPassword,
+  resetStaffPassword
 );
 
-=======
->>>>>>> c09a87b37ee061e784eb4837cbbc6db356bd95e1
+
+router.get(
+  "/getallstaff",
+  verifyToken,
+  authorizeRoles("admin"),
+  getAllStaff
+);
+
+
+
 export default router;
