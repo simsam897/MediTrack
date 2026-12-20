@@ -2,24 +2,25 @@ import jwt from "jsonwebtoken";
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
+if (!JWT_SECRET) {
+  throw new Error("JWT_SECRET is missing from environment variables");
+}
+
 export const generateToken = (userId, email, userName, role) => {
-  const token = jwt.sign(
+  return jwt.sign(
     {
       userId,
-      role,
       email,
       userName,
+      role,
     },
-    process.env.JWT_SECRET,
+    JWT_SECRET,
     {
       expiresIn: "1d",
-    },
+    }
   );
-  return token;
 };
 
 export const verifyToken = (token) => {
-  const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-  return decoded;
+  return jwt.verify(token, JWT_SECRET);
 };

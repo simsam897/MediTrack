@@ -1,7 +1,10 @@
 import Auth from "../models/auth.model.js";
 import { encryptData } from "../utils/encryption.js";
 import { generateToken } from "../utils/jsonwebtoken.js";
+<<<<<<< HEAD
 import mongoose from "mongoose";
+=======
+>>>>>>> c09a87b37ee061e784eb4837cbbc6db356bd95e1
 export const createStaff = async (req, res, next) => {
   try {
     const {
@@ -310,6 +313,10 @@ export const updateUser = async (req, res, next) => {
   }
 };
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> c09a87b37ee061e784eb4837cbbc6db356bd95e1
 export const getCurrentUser = async (req, res, next) => {
   try {
     const user = req.user;
@@ -338,7 +345,11 @@ export const getAllStaff = async (req, res, next) => {
       role: { $ne: "admin" },
     })
       .select(
+<<<<<<< HEAD
         "userName email phone dateOfBirth gender profilePicture address city state pinCode employeeId joiningDate specialization role isActive mustChangePassword createdAt",
+=======
+        "userName email phone dateOfBirth gender profilePicture address city state pinCode employeeId joiningDate specialization role isActive mustChangePassword createdAt"
+>>>>>>> c09a87b37ee061e784eb4837cbbc6db356bd95e1
       )
       .sort({ createdAt: -1 });
 
@@ -353,6 +364,10 @@ export const getAllStaff = async (req, res, next) => {
   }
 };
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> c09a87b37ee061e784eb4837cbbc6db356bd95e1
 export const logout = async (req, res, next) => {
   try {
     res.clearCookie("access_token", {
