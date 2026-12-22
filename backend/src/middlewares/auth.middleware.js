@@ -74,3 +74,23 @@ export const authorizeRoles = (...allowedRoles) => {
     next();
   };
 };
+
+
+
+export const checkPasswordChange = (req, res, next) => {
+  try {
+    // Check whether the user must change their password
+    if (req.user.mustChangePassword) {
+      return res.status(403).json({
+        success: false,
+        code: "PASSWORD_CHANGE_REQUIRED",
+        message: "Please change your password before accessing the application.",
+      });
+    }
+
+    // Password change is not required
+    next();
+  } catch (error) {
+    next(error);
+  }
+};

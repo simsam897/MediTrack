@@ -324,11 +324,17 @@ export const getCurrentUser = async (req, res, next) => {
       });
     }
 
-    return res.status(200).json({
-      success: true,
-      message: "Current user fetched successfully",
-      data: user,
-    });
+return res.status(200).json({
+  success: true,
+  message: "Current user fetched successfully",
+  data: {
+    _id: user._id,
+    userName: user.userName,
+    email: user.email,
+    role: user.role,
+    mustChangePassword: user.mustChangePassword,
+  },
+});
   } catch (error) {
     next(error);
   }

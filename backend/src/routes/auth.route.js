@@ -16,79 +16,77 @@ import {
 
 import {
   authorizeRoles,
+  checkPasswordChange,
   verifyToken,
 } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
 // Create staff (Admin only)
+// Create staff
 router.post(
   "/create-staff",
   verifyToken,
+  checkPasswordChange,
   authorizeRoles("admin"),
   createStaff
 );
 
-// Authentication
+// Sign in
 router.post("/signin", signin);
+
+// Logout
 router.post("/logout", logout);
 
-// Current logged-in user
+// Current user
 router.get("/get-currentuser", verifyToken, getCurrentUser);
 
-// Get all staff (Admin only)
+// Get all staff
 router.get(
   "/getallstaff",
   verifyToken,
+  checkPasswordChange,
   authorizeRoles("admin"),
   getAllStaff
 );
 
-// Update staff details (Admin only)
+// Update staff
 router.patch(
   "/:userId/update",
   verifyToken,
+  checkPasswordChange,
   authorizeRoles("admin"),
   updateUser
 );
 
-// Get staff by ID (Admin only)
+// Get staff by ID
 router.get(
   "/staff/:userId",
   verifyToken,
+  checkPasswordChange,
   authorizeRoles("admin"),
   getStaffById
 );
 
-// Activate / Deactivate staff (Admin only)
+// Activate / deactivate staff
 router.patch(
   "/:userId/status",
   verifyToken,
+  checkPasswordChange,
   authorizeRoles("admin"),
   updateStaffStatus
 );
 
-// Change own password
-router.patch(
-  "/change-password",
-  verifyToken,
-  changePassword
-);
+// Change password (must remain accessible)
+router.patch("/change-password", verifyToken, changePassword);
 
-// Reset staff password (Admin only)
+// Reset staff password
 router.patch(
   "/:userId/reset-password",
   verifyToken,
+  checkPasswordChange,
   authorizeRoles("admin"),
   resetStaffPassword
-);
-
-
-router.get(
-  "/getallstaff",
-  verifyToken,
-  authorizeRoles("admin"),
-  getAllStaff
 );
 
 
