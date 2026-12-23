@@ -24,8 +24,9 @@ import EditVisit from "../pages/EditVisit";
 
 import Analytics from "../pages/Analytics";
 import Reports from "../pages/Reports";
-import CreateStaff from "../pages/CreatStaff"
-
+import StaffList from "../pages/staffPages/StaffList";
+import CreateStaff from "../pages/staffPages/CreatStaff";
+import EditStaff from "../pages/staffPages/EditStaff";
 const router = createBrowserRouter([
   // Authentication routes
   {
@@ -163,6 +164,24 @@ const router = createBrowserRouter([
         element: (
           <ProtectedRoute allowedRoles={["admin"]}>
             <CreateStaff />
+          </ProtectedRoute>
+        ),
+      },
+
+      {
+        path: "staff",
+        element: (
+          <ProtectedRoute allowedRoles={["admin"]}>
+            <StaffList />
+          </ProtectedRoute>
+        ),
+      },
+
+      {
+        path: "staff/:userId/edit",
+        element: (
+          <ProtectedRoute allowedRoles={["admin"]}>
+            <EditStaff />
           </ProtectedRoute>
         ),
       },
