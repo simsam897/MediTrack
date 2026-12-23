@@ -3,12 +3,14 @@ import Auth from "../models/auth.model.js";
 import { encryptData } from "../utils/encryption.js";
 import { generateToken } from "../utils/jsonwebtoken.js";
 
-export const createStaff = async (req, res, next) => {
+export const createStaff = async (req, res) => {
   try {
     const {
       userName,
       email,
       phone,
+      password,
+      role,
       dateOfBirth,
       gender,
       aadhaarNumber,
@@ -20,19 +22,51 @@ export const createStaff = async (req, res, next) => {
       employeeId,
       joiningDate,
       specialization,
-      password,
-      role,
     } = req.body;
 
-    // 1. Required field validation
-    if (!userName || !email || !phone || !password || !role) {
+    // 1. Check all required fields
+    const requiredFields = {
+      userName,
+      email,
+      phone,
+      password,
+      role,
+      dateOfBirth,
+      gender,
+      aadhaarNumber,
+      panNumber,
+      address,
+      city,
+      state,
+      pinCode,
+      employeeId,
+      joiningDate,
+    };
+
+    const missingFields = Object.entries(requiredFields)
+      .filter(([key, value]) => {
+        return (
+          value === undefined ||
+          value === null ||
+          (typeof value === "string" && !value.trim())
+        );
+      })
+      .map(([key]) => key);
+
+    // Specialization is required only for doctors
+    if (role === "doctor" && !specialization?.trim()) {
+      missingFields.push("specialization");
+    }
+
+    if (missingFields.length > 0) {
       return res.status(400).json({
         success: false,
         message: "Please provide all required fields",
+        missingFields,
       });
     }
 
-    // 2. Validate roles
+    // 2. Validate role
     const allowedRoles = ["admin", "doctor", "receptionist", "accountant"];
 
     if (!allowedRoles.includes(role)) {
@@ -42,62 +76,154 @@ export const createStaff = async (req, res, next) => {
       });
     }
 
-    // 3. Check existing email
-    const existingUser = await Auth.findOne({
-      email: email.toLowerCase(),
+    // 3. Validate email
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const emailExists = await Auth.findOne({
+      email: normalizedEmail,
     });
 
-    if (existingUser) {
+    if (emailExists) {
       return res.status(409).json({
         success: false,
-        message: "Email already registered",
+        message: "Email already exists",
       });
     }
 
-    // 4. Encrypt sensitive information
-    const encryptedAadhaar = aadhaarNumber
-      ? encryptData(aadhaarNumber)
-      : undefined;
+    // 4. Validate phone number
+    if (!/^\d{10}$/.test(phone.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "Phone number must contain exactly 10 digits",
+      });
+    }
 
-    const encryptedPan = panNumber ? encryptData(panNumber) : undefined;
+    // 5. Validate Aadhaar number
+    if (!/^\d{12}$/.test(aadhaarNumber.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "Aadhaar number must contain exactly 12 digits",
+      });
+    }
 
-    // 5. Create staff
+    // 6. Validate PAN number
+    const normalizedPAN = panNumber.trim().toUpperCase();
+
+    if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(normalizedPAN)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid PAN number",
+      });
+    }
+
+    // 7. Validate PIN code
+    if (!/^\d{6}$/.test(pinCode.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "PIN code must contain exactly 6 digits",
+      });
+    }
+
+    // 8. Validate password
+    if (password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must contain at least 8 characters",
+      });
+    }
+
+    // 9. Validate dates
+    const dob = new Date(dateOfBirth);
+    const joining = new Date(joiningDate);
+
+    if (Number.isNaN(dob.getTime()) || Number.isNaN(joining.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide valid date of birth and joining date",
+      });
+    }
+
+    if (dob >= new Date()) {
+      return res.status(400).json({
+        success: false,
+        message: "Date of birth must be in the past",
+      });
+    }
+
+    // 10. Check duplicate employee ID
+    const employeeExists = await Auth.findOne({
+      employeeId: employeeId.trim(),
+    });
+
+    if (employeeExists) {
+      return res.status(409).json({
+        success: false,
+        message: "Employee ID already exists",
+      });
+    }
+
+    // 11. Encrypt Aadhaar and PAN
+    const encryptedAadhaar = encryptData(aadhaarNumber.trim());
+    const encryptedPAN = encryptData(normalizedPAN);
+
+    // 12. Create staff
     const newStaff = await Auth.create({
-      userName,
-      email: email.toLowerCase(),
-      phone,
-      dateOfBirth,
-      gender,
-      aadhaarNumber: encryptedAadhaar,
-      panNumber: encryptedPan,
-      address,
-      city,
-      state,
-      pinCode,
-      employeeId,
-      joiningDate,
-      specialization,
+      userName: userName.trim(),
+      email: normalizedEmail,
+      phone: phone.trim(),
       password,
       role,
+      dateOfBirth: dob,
+      gender,
+      aadhaarNumber: encryptedAadhaar,
+      panNumber: encryptedPAN,
+      address: address.trim(),
+      city: city.trim(),
+      state: state.trim(),
+      pinCode: pinCode.trim(),
+      employeeId: employeeId.trim(),
+      joiningDate: joining,
+      specialization: role === "doctor" ? specialization.trim() : "",
       mustChangePassword: true,
+      isActive: true,
     });
 
-    // 6. Send response
+    // 13. Return safe response
+    const staffResponse = newStaff.toObject();
+
+    delete staffResponse.password;
+    delete staffResponse.aadhaarNumber;
+    delete staffResponse.panNumber;
+
     return res.status(201).json({
       success: true,
-      message: "Staff registered successfully",
-      data: {
-        _id: newStaff._id,
-        userName: newStaff.userName,
-        email: newStaff.email,
-        phone: newStaff.phone,
-        role: newStaff.role,
-        employeeId: newStaff.employeeId,
-        mustChangePassword: newStaff.mustChangePassword,
-      },
+      message: "Staff account created successfully",
+      staff: staffResponse,
     });
   } catch (error) {
-    next(error);
+    console.error("Create staff error:", error);
+
+    // Handle duplicate key errors
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Email or Employee ID already exists",
+      });
+    }
+
+    // Handle Mongoose validation errors
+    if (error.name === "ValidationError") {
+      return res.status(400).json({
+        success: false,
+        message: "Staff validation failed",
+        errors: Object.values(error.errors).map((err) => err.message),
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error while creating staff",
+    });
   }
 };
 
@@ -205,7 +331,7 @@ export const updateUser = async (req, res, next) => {
       });
     }
 
-    // 2. Find the user we want to update
+    // 2. Find staff member
     const user = await Auth.findById(userId);
 
     if (!user) {
@@ -215,88 +341,243 @@ export const updateUser = async (req, res, next) => {
       });
     }
 
-    // 3. Prevent admin from changing their own role
-    if (
-      user._id.toString() === req.user._id.toString() &&
-      role &&
-      role !== user.role
-    ) {
-      return res.status(400).json({
+    // 3. Prevent editing admin accounts
+    if (user.role === "admin") {
+      return res.status(403).json({
         success: false,
-        message: "You cannot change your own role",
+        message: "Admin accounts cannot be edited through staff management",
       });
     }
 
-    // 4. Check whether the new email already exists
-    if (email) {
-      const existingUser = await Auth.findOne({
-        email: email.toLowerCase().trim(),
+    // 4. Validate role
+    const allowedRoles = ["doctor", "receptionist", "accountant"];
+
+    if (role !== undefined && !allowedRoles.includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid staff role",
+      });
+    }
+
+    const updatedRole = role ?? user.role;
+
+    // 5. Validate required text fields when supplied
+    const textFields = {
+      userName,
+      address,
+      city,
+      state,
+      employeeId,
+    };
+
+    for (const [field, value] of Object.entries(textFields)) {
+      if (value !== undefined && (typeof value !== "string" || !value.trim())) {
+        return res.status(400).json({
+          success: false,
+          message: `${field} cannot be empty`,
+        });
+      }
+    }
+
+    // 6. Validate email and check duplicates
+    if (email !== undefined) {
+      if (typeof email !== "string" || !email.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide a valid email",
+        });
+      }
+
+      const normalizedEmail = email.trim().toLowerCase();
+
+      const existingEmail = await Auth.findOne({
+        email: normalizedEmail,
         _id: { $ne: userId },
       });
 
-      if (existingUser) {
+      if (existingEmail) {
         return res.status(409).json({
           success: false,
           message: "Email already registered",
         });
       }
 
-      user.email = email.toLowerCase().trim();
+      user.email = normalizedEmail;
     }
 
-    // 5. Update normal user fields
-    if (userName !== undefined) user.userName = userName;
-    if (phone !== undefined) user.phone = phone;
-    if (dateOfBirth !== undefined) user.dateOfBirth = dateOfBirth;
-    if (gender !== undefined) user.gender = gender;
-    if (address !== undefined) user.address = address;
-    if (city !== undefined) user.city = city;
-    if (state !== undefined) user.state = state;
-    if (pinCode !== undefined) user.pinCode = pinCode;
-    if (employeeId !== undefined) user.employeeId = employeeId;
-    if (joiningDate !== undefined) user.joiningDate = joiningDate;
-    if (specialization !== undefined) user.specialization = specialization;
-    if (profilePicture !== undefined) user.profilePicture = profilePicture;
-
-    // 6. Encrypt sensitive information before updating
-    if (aadhaarNumber !== undefined) {
-      user.aadhaarNumber = aadhaarNumber
-        ? encryptData(aadhaarNumber)
-        : undefined;
-    }
-
-    if (panNumber !== undefined) {
-      user.panNumber = panNumber ? encryptData(panNumber) : undefined;
-    }
-
-    // 7. Allow admin to change another staff member's role
-    if (role !== undefined) {
-      const allowedRoles = ["admin", "doctor", "receptionist", "accountant"];
-
-      if (!allowedRoles.includes(role)) {
+    // 7. Validate phone and check duplicates
+    if (phone !== undefined) {
+      if (typeof phone !== "string" || !/^\d{10}$/.test(phone.trim())) {
         return res.status(400).json({
           success: false,
-          message: "Invalid staff role",
+          message: "Phone number must contain exactly 10 digits",
         });
       }
 
-      user.role = role;
+      const existingPhone = await Auth.findOne({
+        phone: phone.trim(),
+        _id: { $ne: userId },
+      });
+
+      if (existingPhone) {
+        return res.status(409).json({
+          success: false,
+          message: "Phone number already registered",
+        });
+      }
+
+      user.phone = phone.trim();
     }
 
-    // 8. Save updated user
+    // 8. Validate date of birth
+    if (dateOfBirth !== undefined) {
+      const dob = new Date(dateOfBirth);
+
+      if (Number.isNaN(dob.getTime()) || dob >= new Date()) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide a valid past date of birth",
+        });
+      }
+
+      user.dateOfBirth = dob;
+    }
+
+    // 9. Validate gender
+    if (gender !== undefined) {
+      const allowedGenders = ["Male", "Female", "Other"];
+
+      if (!allowedGenders.includes(gender)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid gender",
+        });
+      }
+
+      user.gender = gender;
+    }
+
+    // 10. Validate Aadhaar and encrypt it
+    if (aadhaarNumber !== undefined) {
+      if (
+        typeof aadhaarNumber !== "string" ||
+        !/^\d{12}$/.test(aadhaarNumber.trim())
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Aadhaar number must contain exactly 12 digits",
+        });
+      }
+
+      user.aadhaarNumber = encryptData(aadhaarNumber.trim());
+    }
+
+    // 11. Validate PAN and encrypt it
+    if (panNumber !== undefined) {
+      const normalizedPAN =
+        typeof panNumber === "string" ? panNumber.trim().toUpperCase() : "";
+
+      if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(normalizedPAN)) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide a valid PAN number",
+        });
+      }
+
+      user.panNumber = encryptData(normalizedPAN);
+    }
+
+    // 12. Validate PIN code
+    if (pinCode !== undefined) {
+      if (typeof pinCode !== "string" || !/^\d{6}$/.test(pinCode.trim())) {
+        return res.status(400).json({
+          success: false,
+          message: "PIN code must contain exactly 6 digits",
+        });
+      }
+
+      user.pinCode = pinCode.trim();
+    }
+
+    // 13. Check duplicate employee ID
+    if (employeeId !== undefined) {
+      const normalizedEmployeeId = employeeId.trim();
+
+      const existingEmployee = await Auth.findOne({
+        employeeId: normalizedEmployeeId,
+        _id: { $ne: userId },
+      });
+
+      if (existingEmployee) {
+        return res.status(409).json({
+          success: false,
+          message: "Employee ID already exists",
+        });
+      }
+
+      user.employeeId = normalizedEmployeeId;
+    }
+
+    // 14. Validate joining date
+    if (joiningDate !== undefined) {
+      const joining = new Date(joiningDate);
+
+      if (Number.isNaN(joining.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide a valid joining date",
+        });
+      }
+
+      user.joiningDate = joining;
+    }
+
+    // 15. Update normal fields
+    if (userName !== undefined) user.userName = userName.trim();
+    if (address !== undefined) user.address = address.trim();
+    if (city !== undefined) user.city = city.trim();
+    if (state !== undefined) user.state = state.trim();
+
+    if (profilePicture !== undefined) {
+      user.profilePicture = profilePicture;
+    }
+
+    // 16. Validate specialization based on updated role
+    if (updatedRole === "doctor") {
+      const doctorSpecialization =
+        specialization !== undefined
+          ? specialization.trim()
+          : user.specialization?.trim();
+
+      if (!doctorSpecialization) {
+        return res.status(400).json({
+          success: false,
+          message: "Specialization is required for doctors",
+        });
+      }
+
+      user.specialization = doctorSpecialization;
+    } else {
+      user.specialization = "";
+    }
+
+    // 17. Update role
+    user.role = updatedRole;
+
+    // 18. Save updated staff
     await user.save();
 
-    // 9. Send response
+    // 19. Return safe response
     return res.status(200).json({
       success: true,
-      message: "User details updated successfully",
+      message: "Staff details updated successfully",
       data: {
         _id: user._id,
         userName: user.userName,
         email: user.email,
         phone: user.phone,
-        gender: user.gender,
         dateOfBirth: user.dateOfBirth,
+        gender: user.gender,
         address: user.address,
         city: user.city,
         state: user.state,
@@ -306,9 +587,25 @@ export const updateUser = async (req, res, next) => {
         specialization: user.specialization,
         profilePicture: user.profilePicture,
         role: user.role,
+        isActive: user.isActive,
       },
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Email, phone or employee ID already exists",
+      });
+    }
+
+    if (error.name === "ValidationError") {
+      return res.status(400).json({
+        success: false,
+        message: "Staff validation failed",
+        errors: Object.values(error.errors).map((err) => err.message),
+      });
+    }
+
     next(error);
   }
 };
@@ -324,17 +621,17 @@ export const getCurrentUser = async (req, res, next) => {
       });
     }
 
-return res.status(200).json({
-  success: true,
-  message: "Current user fetched successfully",
-  data: {
-    _id: user._id,
-    userName: user.userName,
-    email: user.email,
-    role: user.role,
-    mustChangePassword: user.mustChangePassword,
-  },
-});
+    return res.status(200).json({
+      success: true,
+      message: "Current user fetched successfully",
+      data: {
+        _id: user._id,
+        userName: user.userName,
+        email: user.email,
+        role: user.role,
+        mustChangePassword: user.mustChangePassword,
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -648,18 +945,10 @@ export const resetStaffPassword = async (req, res, next) => {
     // 1. Get staff ID from URL
     const { userId } = req.params;
 
-    // 2. Check request body
-    if (!req.body) {
-      return res.status(400).json({
-        success: false,
-        message: "Request body is missing",
-      });
-    }
+    // 2. Get new password from request body
+    const { newPassword } = req.body || {};
 
-    // 3. Get new password from request body
-    const { newPassword } = req.body;
-
-    // 4. Validate MongoDB ID
+    // 3. Validate staff ID
     if (!mongoose.Types.ObjectId.isValid(userId)) {
       return res.status(400).json({
         success: false,
@@ -667,15 +956,15 @@ export const resetStaffPassword = async (req, res, next) => {
       });
     }
 
-    // 5. Validate new password
-    if (typeof newPassword !== "string" || newPassword.length < 6) {
+    // 4. Validate new password
+    if (typeof newPassword !== "string" || newPassword.length < 8) {
       return res.status(400).json({
         success: false,
-        message: "Password must be at least 6 characters long",
+        message: "Password must be at least 8 characters long",
       });
     }
 
-    // 6. Prevent admin from resetting their own password here
+    // 5. Prevent admin from resetting their own password here
     if (req.user._id.toString() === userId) {
       return res.status(400).json({
         success: false,
@@ -683,7 +972,7 @@ export const resetStaffPassword = async (req, res, next) => {
       });
     }
 
-    // 7. Find staff member
+    // 6. Find staff member
     const staff = await Auth.findById(userId);
 
     if (!staff) {
@@ -693,7 +982,7 @@ export const resetStaffPassword = async (req, res, next) => {
       });
     }
 
-    // 8. Prevent resetting another admin's password
+    // 7. Prevent resetting another admin's password
     if (staff.role === "admin") {
       return res.status(403).json({
         success: false,
@@ -701,17 +990,19 @@ export const resetStaffPassword = async (req, res, next) => {
       });
     }
 
-    // 9. Update password and force password change
+    // 8. Assign the new password
     staff.password = newPassword;
+
+    // 9. Force staff member to change password after login
     staff.mustChangePassword = true;
 
-    await staff.save();
+    // 10. Save only after validating modified fields
+    await staff.save({ validateModifiedOnly: true });
 
-    // 10. Send response
     return res.status(200).json({
       success: true,
       message:
-        "Staff password reset successfully. They must change it after login.",
+        "Staff password reset successfully. They must change it after their next login.",
     });
   } catch (error) {
     next(error);

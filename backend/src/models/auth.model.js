@@ -1,9 +1,28 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
+// Reusable encrypted identity schema
+const encryptedFieldSchema = new mongoose.Schema(
+  {
+    encryptedData: {
+      type: String,
+      required: true,
+    },
+    iv: {
+      type: String,
+      required: true,
+    },
+    authTag: {
+      type: String,
+      required: true,
+    },
+  },
+  { _id: false },
+);
+
 const authSchema = new mongoose.Schema(
   {
-   
+    // Personal information
     userName: {
       type: String,
       required: true,
@@ -20,15 +39,19 @@ const authSchema = new mongoose.Schema(
 
     phone: {
       type: String,
+      required: true,
       trim: true,
+      match: [/^\d{10}$/, "Phone number must contain exactly 10 digits"],
     },
 
     dateOfBirth: {
       type: Date,
+      required: true,
     },
 
     gender: {
       type: String,
+      required: true,
       enum: ["Male", "Female", "Other"],
     },
 
@@ -37,76 +60,77 @@ const authSchema = new mongoose.Schema(
       default: "",
     },
 
-    // Identity information (encrypted)
+    // Encrypted identity information
     aadhaarNumber: {
-      type: {
-        encryptedData: String,
-        iv: String,
-        authTag: String,
-      },
+      type: encryptedFieldSchema,
+      required: true,
       select: false,
-      default: undefined,
     },
 
     panNumber: {
-      type: {
-        encryptedData: String,
-        iv: String,
-        authTag: String,
-      },
+      type: encryptedFieldSchema,
+      required: true,
       select: false,
-      default: undefined,
     },
 
+    // Address information
     address: {
       type: String,
+      required: true,
       trim: true,
     },
 
     city: {
       type: String,
+      required: true,
       trim: true,
     },
 
     state: {
       type: String,
+      required: true,
       trim: true,
     },
 
     pinCode: {
       type: String,
+      required: true,
       trim: true,
+      match: [/^\d{6}$/, "PIN code must contain exactly 6 digits"],
     },
 
     // Employment information
     employeeId: {
       type: String,
+      required: true,
       unique: true,
-      sparse: true,
+      trim: true,
     },
 
     joiningDate: {
       type: Date,
-      default: Date.now,
+      required: true,
     },
 
     specialization: {
       type: String,
       trim: true,
+      required: function () {
+        return this.role === "doctor";
+      },
     },
 
     // Authentication information
     password: {
       type: String,
       required: true,
-      minlength: 6,
+      minlength: 8,
       select: false,
     },
 
     role: {
       type: String,
       enum: ["admin", "doctor", "receptionist", "accountant"],
-      default: "receptionist",
       required: true,
     },
 
