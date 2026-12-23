@@ -1,4 +1,6 @@
 import { NavLink } from "react-router-dom";
+import { useSelector } from "react-redux";
+
 import {
   LayoutDashboard,
   Users,
@@ -7,39 +9,73 @@ import {
   FileText,
   Activity,
   X,
+  UserPlus,
+  UserCog,
 } from "lucide-react";
 
+// Navigation links with role permissions
 const navigation = [
   {
     name: "Dashboard",
     path: "/dashboard",
     icon: LayoutDashboard,
+    roles: ["admin", "doctor"],
   },
   {
     name: "Patients",
     path: "/patients",
     icon: Users,
+    roles: ["admin", "doctor"],
+  },
+  {
+    name: "Add Patient",
+    path: "/patients/add",
+    icon: UserPlus,
+    roles: ["admin", "doctor", "receptionist"],
   },
   {
     name: "Visits",
     path: "/visits",
     icon: ClipboardList,
+    roles: ["admin", "doctor"],
   },
   {
     name: "Analytics",
     path: "/analytics",
     icon: ChartNoAxesCombined,
+    roles: ["admin", "doctor", "accountant"],
   },
   {
     name: "Reports",
     path: "/reports",
     icon: FileText,
+    roles: ["admin", "accountant"],
+  },
+  {
+    name: "Staff Management",
+    path: "/staff",
+    icon: UserCog,
+    roles: ["admin"],
   },
 ];
 
 function Sidebar({ isOpen, onClose }) {
+  // Get logged-in user from Redux
+  const auth = useSelector((state) => state.auth);
+
+  // Support common current-user state names
+  const currentUser = auth?.user || auth?.currentUser || auth?.user?.data;
+
+  const userRole = currentUser?.role;
+
+  // Show only links permitted for the logged-in role
+  const filteredNavigation = navigation.filter((item) =>
+    item.roles.includes(userRole),
+  );
+
   return (
     <>
+      {/* Mobile overlay */}
       {isOpen && (
         <div
           onClick={onClose}
@@ -63,6 +99,7 @@ function Sidebar({ isOpen, onClose }) {
 
             <div>
               <h1 className="text-xl font-bold tracking-wide">MediTrack</h1>
+
               <p className="text-[10px] tracking-widest text-[#B8CEC0]">
                 CLINIC MANAGEMENT
               </p>
@@ -78,12 +115,12 @@ function Sidebar({ isOpen, onClose }) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 space-y-2 px-4 py-7">
+        <nav className="flex-1 space-y-2 overflow-y-auto px-4 py-7">
           <p className="mb-5 px-3 text-[11px] font-semibold uppercase tracking-[2px] text-[#A8BFAE]">
             Main Menu
           </p>
 
-          {navigation.map((item) => {
+          {filteredNavigation.map((item) => {
             const Icon = item.icon;
 
             return (
@@ -105,6 +142,7 @@ function Sidebar({ isOpen, onClose }) {
                   size={19}
                   className="shrink-0 transition-transform duration-200 group-hover:scale-110"
                 />
+
                 {item.name}
               </NavLink>
             );
@@ -115,6 +153,7 @@ function Sidebar({ isOpen, onClose }) {
         <div className="border-t border-white/10 p-5">
           <div className="rounded-xl bg-white/5 p-3">
             <p className="text-xs font-medium text-[#DCE7DF]">MediTrack</p>
+
             <p className="mt-1 text-[10px] text-[#A8BFAE]">
               Patient Management System
             </p>
