@@ -3,7 +3,6 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 // Layouts
 import AuthLayout from "../Layout/authLayout";
 import MainLayout from "../Layout/MainLayout";
-
 import ProtectedRoute from "../Layout/ProtectedRoute";
 
 // Authentication pages
@@ -24,9 +23,14 @@ import EditVisit from "../pages/EditVisit";
 
 import Analytics from "../pages/Analytics";
 import Reports from "../pages/Reports";
+
 import StaffList from "../pages/staffPages/StaffList";
 import CreateStaff from "../pages/staffPages/CreatStaff";
 import EditStaff from "../pages/staffPages/EditStaff";
+
+// My Profile
+import MyProfile from "../pages/staffPages/MyProfile";
+
 const router = createBrowserRouter([
   // Authentication routes
   {
@@ -59,6 +63,18 @@ const router = createBrowserRouter([
       {
         index: true,
         element: <Navigate to="/dashboard" replace />,
+      },
+
+      // My Profile - All roles
+      {
+        path: "my-profile",
+        element: (
+          <ProtectedRoute
+            allowedRoles={["admin", "doctor", "receptionist", "accountant"]}
+          >
+            <MyProfile />
+          </ProtectedRoute>
+        ),
       },
 
       // Dashboard
@@ -159,6 +175,7 @@ const router = createBrowserRouter([
         ),
       },
 
+      // Staff Management - Admin only
       {
         path: "staff/create",
         element: (
@@ -167,7 +184,6 @@ const router = createBrowserRouter([
           </ProtectedRoute>
         ),
       },
-
       {
         path: "staff",
         element: (
@@ -176,7 +192,6 @@ const router = createBrowserRouter([
           </ProtectedRoute>
         ),
       },
-
       {
         path: "staff/:userId/edit",
         element: (
