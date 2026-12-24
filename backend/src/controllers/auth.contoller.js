@@ -836,9 +836,23 @@ export const changePassword = async (req, res, next) => {
 
 export const getStaffById = async (req, res, next) => {
   try {
-    const { userId } = req.params;
+    // 1. Get logged-in user's information
+    const requesterId = (req.user?._id || req.user?.userId)?.toString();
 
-    // 1. Validate MongoDB ObjectId
+    const requesterRole = req.user?.role;
+
+    if (!requesterId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required",
+      });
+    }
+
+    // 2. Determine which profile is requested
+    // /my-profile uses the logged-in user's ID
+    const userId = req.params.userId || requesterId;
+
+    // 3. Validate MongoDB ID
     if (!mongoose.Types.ObjectId.isValid(userId)) {
       return res.status(400).json({
         success: false,
@@ -846,12 +860,26 @@ export const getStaffById = async (req, res, next) => {
       });
     }
 
-    // 2. Find staff
+    // 4. Check profile permissions
+    const isOwnProfile = requesterId === userId;
+
+    const canViewAllProfiles = ["admin"].includes(requesterRole);
+
+    if (!canViewAllProfiles && !isOwnProfile) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to view this staff profile",
+      });
+    }
+
+    // 5. Find staff and select only safe fields
     const staff = await Auth.findById(userId).select(
-      "userName email phone dateOfBirth gender profilePicture address city state pinCode employeeId joiningDate specialization role isActive mustChangePassword createdAt",
+      "userName email phone dateOfBirth gender profilePicture address city state pinCode employeeId joiningDate specialization role isActive createdAt",
     );
 
-    // 3. Check staff exists
+    
+
+    // 6. Check staff exists
     if (!staff) {
       return res.status(404).json({
         success: false,
@@ -859,9 +887,10 @@ export const getStaffById = async (req, res, next) => {
       });
     }
 
+    // 7. Return profile
     return res.status(200).json({
       success: true,
-      message: "Staff details fetched successfully",
+      message: "Staff profile fetched successfully",
       data: staff,
     });
   } catch (error) {

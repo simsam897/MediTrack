@@ -1,4 +1,3 @@
-
 import express from "express";
 
 import {
@@ -29,7 +28,7 @@ router.post(
   verifyToken,
   checkPasswordChange,
   authorizeRoles("admin"),
-  createStaff
+  createStaff,
 );
 
 // Sign in
@@ -42,12 +41,13 @@ router.post("/logout", logout);
 router.get("/get-currentuser", verifyToken, getCurrentUser);
 
 // Get all staff
+
 router.get(
   "/getallstaff",
   verifyToken,
   checkPasswordChange,
   authorizeRoles("admin"),
-  getAllStaff
+  getAllStaff,
 );
 
 // Update staff
@@ -56,16 +56,16 @@ router.patch(
   verifyToken,
   checkPasswordChange,
   authorizeRoles("admin"),
-  updateUser
+  updateUser,
 );
+router.get("/my-profile", verifyToken, checkPasswordChange, getStaffById);
 
-// Get staff by ID
 router.get(
   "/staff/:userId",
   verifyToken,
   checkPasswordChange,
   authorizeRoles("admin"),
-  getStaffById
+  getStaffById,
 );
 
 // Activate / deactivate staff
@@ -74,7 +74,7 @@ router.patch(
   verifyToken,
   checkPasswordChange,
   authorizeRoles("admin"),
-  updateStaffStatus
+  updateStaffStatus,
 );
 
 // Change password (must remain accessible)
@@ -86,9 +86,7 @@ router.patch(
   verifyToken,
   checkPasswordChange,
   authorizeRoles("admin"),
-  resetStaffPassword
+  resetStaffPassword,
 );
-
-
 
 export default router;
