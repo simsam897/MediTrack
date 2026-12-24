@@ -468,6 +468,23 @@ export const resetStaffPassword = createAsyncThunk(
     }
   },
 );
+
+// Get logged-in user's complete profile
+export const getMyProfile = createAsyncThunk(
+  "auth/getMyProfile",
+  async (_, thunkAPI) => {
+    try {
+      const response = await API.get("/auth/my-profile");
+
+      return response.data;
+    } catch (error) {
+      return thunkAPI.rejectWithValue(
+        error.response?.data?.message || "Failed to fetch your profile",
+      );
+    }
+  },
+);
+
 // Initial State
 const initialState = {
   user: null,
@@ -499,6 +516,10 @@ const initialState = {
   resetPasswordLoading: false,
   resetPasswordError: null,
   resetPasswordSuccess: null,
+
+  myProfile: null,
+  myProfileLoading: false,
+  myProfileError: null,
 };
 // Auth Slice
 const authSlice = createSlice({
@@ -578,6 +599,9 @@ const authSlice = createSlice({
         state.user = null;
         state.isAuthenticated = false;
         state.error = null;
+
+        state.myProfile = null;
+        state.selectedStaff = null;
       })
       .addCase(logoutUser.rejected, (state, action) => {
         state.loading = false;
@@ -704,6 +728,22 @@ const authSlice = createSlice({
         state.resetPasswordLoading = false;
         state.resetPasswordError = action.payload;
         state.resetPasswordSuccess = null;
+      })
+
+      .addCase(getMyProfile.pending, (state) => {
+        state.myProfileLoading = true;
+        state.myProfileError = null;
+      })
+
+      .addCase(getMyProfile.fulfilled, (state, action) => {
+        state.myProfileLoading = false;
+        state.myProfile = action.payload.data;
+        state.myProfileError = null;
+      })
+
+      .addCase(getMyProfile.rejected, (state, action) => {
+        state.myProfileLoading = false;
+        state.myProfileError = action.payload;
       });
   },
 });
