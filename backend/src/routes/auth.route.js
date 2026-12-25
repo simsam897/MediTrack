@@ -3,6 +3,7 @@ import express from "express";
 import {
   changePassword,
   createStaff,
+  getActiveDoctors,
   getAllStaff,
   getCurrentUser,
   getStaffById,
@@ -89,4 +90,11 @@ router.patch(
   resetStaffPassword,
 );
 
+router.get(
+  "/active-doctors",
+  verifyToken,
+  checkPasswordChange,
+  authorizeRoles("admin", "receptionist"),
+  getActiveDoctors,
+);
 export default router;

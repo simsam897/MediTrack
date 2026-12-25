@@ -877,8 +877,6 @@ export const getStaffById = async (req, res, next) => {
       "userName email phone dateOfBirth gender profilePicture address city state pinCode employeeId joiningDate specialization role isActive createdAt",
     );
 
-    
-
     // 6. Check staff exists
     if (!staff) {
       return res.status(404).json({
@@ -1032,6 +1030,26 @@ export const resetStaffPassword = async (req, res, next) => {
       success: true,
       message:
         "Staff password reset successfully. They must change it after their next login.",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getActiveDoctors = async (req, res, next) => {
+  try {
+    // Find only active doctors
+    const doctors = await Auth.find({
+      role: "doctor",
+      isActive: true,
+    })
+      .select("userName email employeeId specialization")
+      .sort({ userName: 1 });
+
+    return res.status(200).json({
+      success: true,
+      count: doctors.length,
+      data: doctors,
     });
   } catch (error) {
     next(error);
