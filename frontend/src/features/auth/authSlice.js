@@ -141,6 +141,20 @@ export const updateStaff = createAsyncThunk(
   },
 );
 
+export const getActiveDoctors = createAsyncThunk(
+  "auth/getActiveDoctors",
+  async (_, thunkAPI) => {
+    try {
+      const response = await API.get("/auth/active-doctors");
+      return response.data;
+    } catch (error) {
+      return thunkAPI.rejectWithValue(
+        error.response?.data?.message || "Failed to fetch active doctors",
+      );
+    }
+  },
+);
+
 export const updateUser = async (req, res, next) => {
   try {
     const { userId } = req.params;
@@ -710,6 +724,22 @@ const authSlice = createSlice({
       .addCase(updateStaff.rejected, (state, action) => {
         state.staffUpdateLoading = false;
         state.staffUpdateError = action.payload;
+      })
+
+      .addCase(getActiveDoctors.pending, (state) => {
+        state.activeDoctorsLoading = true;
+        state.activeDoctorsError = null;
+      })
+
+      .addCase(getActiveDoctors.fulfilled, (state, action) => {
+        state.activeDoctorsLoading = false;
+        state.activeDoctors = action.payload.data || [];
+        state.activeDoctorsError = null;
+      })
+
+      .addCase(getActiveDoctors.rejected, (state, action) => {
+        state.activeDoctorsLoading = false;
+        state.activeDoctorsError = action.payload;
       })
 
       .addCase(resetStaffPassword.pending, (state) => {

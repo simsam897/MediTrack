@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 import { motion } from "motion/react";
 import {
   ArrowLeft,
@@ -5,51 +8,59 @@ import {
   Phone,
   MapPin,
   CalendarDays,
-  Users,
-  UserPlus,
   Save,
   LoaderCircle,
   Mail,
   Droplet,
+  Stethoscope,
+  AlertCircle,
 } from "lucide-react";
 
-import { useNavigate } from "react-router-dom";
-import { useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
 import { createPatient } from "../features/patients/PatientSlice";
+import { getActiveDoctors } from "../features/auth/authSlice";
 
-function AddPatient() {
+const initialFormData = {
+  name: "",
+  dateOfBirth: "",
+  gender: "",
+  phone: "",
+  email: "",
+  address: "",
+  bloodGroup: "Unknown",
+  emergencyContactPhone: "",
+  assignedDoctor: "",
+};
+
+const AddPatient = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  // Redux states
   const { loading, error } = useSelector((state) => state.patients);
 
-  // Form data
-  const [formData, setFormData] = useState({
-    name: "",
-    dateOfBirth: "",
-    gender: "",
-    phone: "",
-    email: "",
-    address: "",
-    bloodGroup: "Unknown",
-    emergencyContactPhone: "",
-  });
+  const {
+    user,
+    activeDoctors = [],
+    activeDoctorsLoading,
+    activeDoctorsError,
+  } = useSelector((state) => state.auth);
 
-  // Local validation error
+  // Support common current-user response shapes.
+  const currentUser = user?.data?.user || user?.user || user?.data || user;
+
+  const role = currentUser?.role?.toLowerCase();
+
+  const isAdminOrReceptionist = role === "admin" || role === "receptionist";
+
+  const [formData, setFormData] = useState(initialFormData);
   const [validationError, setValidationError] = useState("");
 
-  // Common styles
-  const inputClass =
-    "w-full bg-transparent px-3 py-3 text-sm text-[#23483F] outline-none placeholder:text-[#A2B0A6]";
+  // Fetch active doctors for Admin and Receptionist.
+  useEffect(() => {
+    if (isAdminOrReceptionist) {
+      dispatch(getActiveDoctors());
+    }
+  }, [dispatch, isAdminOrReceptionist]);
 
-  const wrapperClass =
-    "flex items-center rounded-xl border border-[#DCE6DE] px-3 transition focus-within:border-[#648875] focus-within:ring-2 focus-within:ring-[#DCE7DF]";
-
-  const labelClass = "text-sm font-medium text-[#40594C]";
-
-  // Handle input changes
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -61,162 +72,151 @@ function AddPatient() {
     setValidationError("");
   };
 
-  // Handle form submission
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     setValidationError("");
 
-    // Required field validation
+    const {
+      name,
+      dateOfBirth,
+      gender,
+      phone,
+      email,
+      address,
+      emergencyContactPhone,
+      assignedDoctor,
+    } = formData;
+
+    // Required field validation.
     if (
-      !formData.name.trim() ||
-      !formData.dateOfBirth ||
-      !formData.gender ||
-      !formData.phone.trim() ||
-      !formData.address.trim()
+      !name.trim() ||
+      !dateOfBirth ||
+      !gender ||
+      !phone.trim() ||
+      !address.trim()
     ) {
       setValidationError("Please fill in all required fields.");
       return;
     }
 
-    // Phone validation
-    const phoneRegex = /^[0-9]{10}$/;
-
-    if (!phoneRegex.test(formData.phone.trim())) {
-      setValidationError("Please enter a valid 10 digit phone number.");
+    // Phone validation.
+    if (!/^[0-9]{10}$/.test(phone.trim())) {
+      setValidationError("Please enter a valid 10-digit phone number.");
       return;
     }
 
-    // Optional email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (formData.email.trim() && !emailRegex.test(formData.email.trim())) {
-      setValidationError("Please enter a valid email address.");
-      return;
-    }
-
-    // Optional emergency phone validation
     if (
-      formData.emergencyContactPhone.trim() &&
-      !phoneRegex.test(formData.emergencyContactPhone.trim())
+      emergencyContactPhone.trim() &&
+      !/^[0-9]{10}$/.test(emergencyContactPhone.trim())
     ) {
       setValidationError(
-        "Please enter a valid 10 digit emergency contact number.",
+        "Please enter a valid 10-digit emergency contact number.",
       );
       return;
     }
 
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setValidationError("Please enter a valid email address.");
+      return;
+    }
+
+    // Admin and Receptionist must select a doctor.
+    if (isAdminOrReceptionist && !assignedDoctor) {
+      setValidationError("Please select a doctor for this patient.");
+      return;
+    }
+
+    const patientData = {
+      name: name.trim(),
+      dateOfBirth,
+      gender,
+      phone: phone.trim(),
+      email: email.trim(),
+      address: address.trim(),
+      bloodGroup: formData.bloodGroup,
+      emergencyContactPhone: emergencyContactPhone.trim(),
+    };
+
+    // Doctor is assigned by the backend for Doctor accounts.
+    if (isAdminOrReceptionist) {
+      patientData.assignedDoctor = assignedDoctor;
+    }
+
     try {
-      const result = await dispatch(
-        createPatient({
-          ...formData,
-          name: formData.name.trim(),
-          phone: formData.phone.trim(),
-          email: formData.email.trim(),
-          address: formData.address.trim(),
-          emergencyContactPhone: formData.emergencyContactPhone.trim(),
-        }),
-      ).unwrap();
-
-      console.log("Patient registered successfully:", result);
-
+      await dispatch(createPatient(patientData)).unwrap();
       navigate("/patients");
     } catch (err) {
-      console.error("Patient registration failed:", err);
+      setValidationError(
+        typeof err === "string"
+          ? err
+          : err?.message || "Unable to register patient. Please try again.",
+      );
     }
   };
 
+  const inputClass =
+    "w-full bg-transparent outline-none text-[#23483F] placeholder:text-[#9AA99F]";
+
+  const wrapperClass =
+    "flex items-center gap-3 rounded-xl border border-[#DCE7DF] bg-white px-4 py-3.5 transition focus-within:border-[#476457] focus-within:ring-2 focus-within:ring-[#DCE7DF]";
+
+  const labelClass = "block text-sm font-semibold text-[#476457]";
+
   return (
-    <div className="mx-auto max-w-5xl space-y-7">
-      {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+    <div className="min-h-screen bg-[#F3F6F3] px-4 py-6 md:px-8">
+      <div className="mx-auto max-w-5xl">
+        {/* Header */}
+        <div className="mb-7 flex items-center gap-4">
           <button
             type="button"
             onClick={() => navigate("/patients")}
-            className="mb-3 flex items-center gap-2 text-sm font-medium text-[#476457] transition hover:text-[#23483F]"
+            className="rounded-xl border border-[#DCE7DF] bg-white p-3 text-[#476457] transition hover:bg-[#DCE7DF]"
           >
-            <ArrowLeft size={17} />
-            Back to Patients
+            <ArrowLeft size={20} />
           </button>
 
-          <h1 className="text-2xl font-bold text-[#23483F] sm:text-3xl">
-            Register New Patient
-          </h1>
-
-          <p className="mt-1 text-sm text-[#718579]">
-            Add a new patient to your clinic records.
-          </p>
-        </div>
-
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#DCE7DF] text-[#23483F]">
-          <UserPlus size={24} />
-        </div>
-      </div>
-
-      {/* Form Card */}
-      <motion.div
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35 }}
-        className="overflow-hidden rounded-2xl border border-[#E1E9E2] bg-white shadow-sm"
-      >
-        {/* Card Header */}
-        <div className="border-b border-[#E8EEE9] bg-[#F8FAF8] px-6 py-5 sm:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#DCE7DF] text-[#23483F]">
-              <UserRound size={21} />
-            </div>
-
-            <div>
-              <h2 className="font-semibold text-[#23483F]">Patient Details</h2>
-
-              <p className="text-xs text-[#84958A]">
-                Enter the patient's information
-              </p>
-            </div>
+          <div>
+            <h1 className="text-2xl font-bold text-[#23483F]">
+              Add New Patient
+            </h1>
+            <p className="mt-1 text-sm text-[#82968A]">
+              Register a new patient in MediTrack.
+            </p>
           </div>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-8 p-6 sm:p-8">
-          {/* API Error */}
-          {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error}
-            </div>
-          )}
-
-          {/* Validation Error */}
-          {validationError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {validationError}
-            </div>
-          )}
-
+        <motion.form
+          onSubmit={handleSubmit}
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="space-y-6"
+        >
           {/* Personal Information */}
-          <section>
-            <div className="mb-5 flex items-center gap-2">
-              <Users size={18} className="text-[#476457]" />
-
-              <h3 className="font-semibold text-[#23483F]">
-                Personal Information
-              </h3>
+          <section className="rounded-2xl border border-[#DCE7DF] bg-white p-5 shadow-sm md:p-7">
+            <div className="mb-6 flex items-center gap-3">
+              <div className="rounded-xl bg-[#DCE7DF] p-3 text-[#23483F]">
+                <UserRound size={21} />
+              </div>
+              <div>
+                <h2 className="font-bold text-[#23483F]">
+                  Personal Information
+                </h2>
+                <p className="text-sm text-[#82968A]">
+                  Enter the patient's basic details.
+                </p>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div className="grid gap-5 md:grid-cols-2">
               {/* Patient Name */}
               <div className="space-y-2">
                 <label className={labelClass}>Patient Name *</label>
-
                 <div className={wrapperClass}>
                   <UserRound size={18} className="text-[#82968A]" />
-
                   <input
                     name="name"
                     value={formData.name}
                     onChange={handleChange}
-                    type="text"
                     placeholder="Enter patient name"
                     className={inputClass}
                   />
@@ -226,15 +226,13 @@ function AddPatient() {
               {/* Date of Birth */}
               <div className="space-y-2">
                 <label className={labelClass}>Date of Birth *</label>
-
                 <div className={wrapperClass}>
                   <CalendarDays size={18} className="text-[#82968A]" />
-
                   <input
+                    type="date"
                     name="dateOfBirth"
                     value={formData.dateOfBirth}
                     onChange={handleChange}
-                    type="date"
                     max={new Date().toISOString().split("T")[0]}
                     className={inputClass}
                   />
@@ -244,35 +242,26 @@ function AddPatient() {
               {/* Gender */}
               <div className="space-y-2">
                 <label className={labelClass}>Gender *</label>
-
-                <select
-                  name="gender"
-                  value={formData.gender}
-                  onChange={handleChange}
-                  className="w-full rounded-xl border border-[#DCE6DE] bg-white px-4 py-3 text-sm text-[#476457] outline-none focus:border-[#648875] focus:ring-2 focus:ring-[#DCE7DF]"
-                >
-                  <option value="" disabled>
-                    Select gender
-                  </option>
-
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                </select>
+                <div className={wrapperClass}>
+                  <select
+                    name="gender"
+                    value={formData.gender}
+                    onChange={handleChange}
+                    className={inputClass}
+                  >
+                    <option value="">Select gender</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
               </div>
 
               {/* Blood Group */}
               <div className="space-y-2">
-                <label className={labelClass}>
-                  Blood Group
-                  <span className="ml-1 text-xs text-[#84958A]">
-                    (Optional)
-                  </span>
-                </label>
-
+                <label className={labelClass}>Blood Group</label>
                 <div className={wrapperClass}>
                   <Droplet size={18} className="text-[#82968A]" />
-
                   <select
                     name="bloodGroup"
                     value={formData.bloodGroup}
@@ -294,31 +283,109 @@ function AddPatient() {
             </div>
           </section>
 
-          {/* Contact Information */}
-          <section>
-            <div className="mb-5 flex items-center gap-2">
-              <Phone size={18} className="text-[#476457]" />
+          {/* Doctor Assignment */}
+          {isAdminOrReceptionist && (
+            <section className="rounded-2xl border-2 border-[#476457] bg-[#EAF1EC] p-5 shadow-sm md:p-7">
+              <div className="mb-5 flex items-center gap-3">
+                <div className="rounded-xl bg-[#23483F] p-3 text-white">
+                  <Stethoscope size={21} />
+                </div>
+                <div>
+                  <h2 className="font-bold text-[#23483F]">
+                    Doctor Assignment *
+                  </h2>
+                  <p className="text-sm text-[#476457]">
+                    Select the doctor responsible for this patient.
+                  </p>
+                </div>
+              </div>
 
-              <h3 className="font-semibold text-[#23483F]">
-                Contact Information
-              </h3>
+              <label className="mb-2 block text-sm font-semibold text-[#23483F]">
+                Assign Doctor
+              </label>
+
+              <div className="flex items-center gap-3 rounded-xl border border-[#B8CBBE] bg-white px-4 py-3.5 focus-within:ring-2 focus-within:ring-[#B8CBBE]">
+                <Stethoscope size={19} className="shrink-0 text-[#476457]" />
+
+                <select
+                  name="assignedDoctor"
+                  value={formData.assignedDoctor}
+                  onChange={handleChange}
+                  disabled={activeDoctorsLoading || !!activeDoctorsError}
+                  className={inputClass}
+                >
+                  <option value="">
+                    {activeDoctorsLoading
+                      ? "Loading doctors..."
+                      : activeDoctorsError
+                        ? "Unable to load doctors"
+                        : "Select a doctor"}
+                  </option>
+
+                  {activeDoctors.map((doctor) => (
+                    <option key={doctor._id} value={doctor._id}>
+                      {doctor.userName}
+                      {doctor.specialization
+                        ? ` - ${doctor.specialization}`
+                        : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {activeDoctorsLoading && (
+                <p className="mt-3 flex items-center gap-2 text-sm text-[#476457]">
+                  <LoaderCircle size={15} className="animate-spin" />
+                  Fetching active doctors...
+                </p>
+              )}
+
+              {activeDoctorsError && (
+                <p className="mt-3 text-sm text-red-600">
+                  {activeDoctorsError}
+                </p>
+              )}
+
+              {!activeDoctorsLoading &&
+                !activeDoctorsError &&
+                activeDoctors.length === 0 && (
+                  <p className="mt-3 text-sm text-red-600">
+                    No active doctors found. Please activate or create a doctor
+                    account first.
+                  </p>
+                )}
+            </section>
+          )}
+
+          {/* Contact Information */}
+          <section className="rounded-2xl border border-[#DCE7DF] bg-white p-5 shadow-sm md:p-7">
+            <div className="mb-6 flex items-center gap-3">
+              <div className="rounded-xl bg-[#DCE7DF] p-3 text-[#23483F]">
+                <Phone size={21} />
+              </div>
+              <div>
+                <h2 className="font-bold text-[#23483F]">
+                  Contact Information
+                </h2>
+                <p className="text-sm text-[#82968A]">
+                  Enter the patient's contact details.
+                </p>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div className="grid gap-5 md:grid-cols-2">
               {/* Phone */}
               <div className="space-y-2">
                 <label className={labelClass}>Phone Number *</label>
-
                 <div className={wrapperClass}>
                   <Phone size={18} className="text-[#82968A]" />
-
                   <input
+                    type="tel"
                     name="phone"
                     value={formData.phone}
                     onChange={handleChange}
-                    type="tel"
+                    placeholder="10-digit phone number"
                     maxLength={10}
-                    placeholder="Enter 10 digit phone number"
                     className={inputClass}
                   />
                 </div>
@@ -326,21 +393,14 @@ function AddPatient() {
 
               {/* Email */}
               <div className="space-y-2">
-                <label className={labelClass}>
-                  Email Address
-                  <span className="ml-1 text-xs text-[#84958A]">
-                    (Optional)
-                  </span>
-                </label>
-
+                <label className={labelClass}>Email Address</label>
                 <div className={wrapperClass}>
                   <Mail size={18} className="text-[#82968A]" />
-
                   <input
+                    type="email"
                     name="email"
                     value={formData.email}
                     onChange={handleChange}
-                    type="email"
                     placeholder="Enter email address"
                     className={inputClass}
                   />
@@ -348,24 +408,17 @@ function AddPatient() {
               </div>
 
               {/* Emergency Contact */}
-              <div className="space-y-2 md:col-span-2">
-                <label className={labelClass}>
-                  Emergency Contact Phone
-                  <span className="ml-1 text-xs text-[#84958A]">
-                    (Optional)
-                  </span>
-                </label>
-
+              <div className="space-y-2">
+                <label className={labelClass}>Emergency Contact Number</label>
                 <div className={wrapperClass}>
                   <Phone size={18} className="text-[#82968A]" />
-
                   <input
+                    type="tel"
                     name="emergencyContactPhone"
                     value={formData.emergencyContactPhone}
                     onChange={handleChange}
-                    type="tel"
+                    placeholder="10-digit emergency number"
                     maxLength={10}
-                    placeholder="Enter emergency contact number"
                     className={inputClass}
                   />
                 </div>
@@ -374,59 +427,70 @@ function AddPatient() {
               {/* Address */}
               <div className="space-y-2 md:col-span-2">
                 <label className={labelClass}>Address *</label>
-
-                <div className="flex items-start rounded-xl border border-[#DCE6DE] px-3 transition focus-within:border-[#648875] focus-within:ring-2 focus-within:ring-[#DCE7DF]">
-                  <MapPin size={18} className="mt-3 text-[#82968A]" />
-
+                <div className={wrapperClass}>
+                  <MapPin
+                    size={18}
+                    className="mt-0.5 shrink-0 text-[#82968A]"
+                  />
                   <textarea
                     name="address"
                     value={formData.address}
                     onChange={handleChange}
-                    rows={3}
                     placeholder="Enter complete address"
-                    className="w-full resize-none bg-transparent px-3 py-3 text-sm text-[#23483F] outline-none placeholder:text-[#A2B0A6]"
+                    rows={3}
+                    className={`${inputClass} resize-none`}
                   />
                 </div>
               </div>
             </div>
           </section>
 
-          {/* Form Actions */}
-          <div className="flex flex-col-reverse gap-3 border-t border-[#E8EEE9] pt-6 sm:flex-row sm:justify-end">
+          {/* Error Message */}
+          {(validationError || error) && (
+            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              <AlertCircle size={18} className="mt-0.5 shrink-0" />
+              <p>{validationError || error}</p>
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={() => navigate("/patients")}
-              className="rounded-xl border border-[#DCE6DE] px-6 py-3 text-sm font-semibold text-[#476457] transition hover:bg-[#F3F6F3]"
+              className="rounded-xl border border-[#DCE7DF] bg-white px-6 py-3 font-semibold text-[#476457] transition hover:bg-[#EAF1EC]"
             >
               Cancel
             </button>
 
             <button
               type="submit"
-              disabled={loading}
-              className="flex items-center justify-center gap-2 rounded-xl bg-[#23483F] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#315C4F] disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={
+                loading ||
+                (isAdminOrReceptionist &&
+                  (activeDoctorsLoading ||
+                    !!activeDoctorsError ||
+                    activeDoctors.length === 0))
+              }
+              className="flex items-center justify-center gap-2 rounded-xl bg-[#23483F] px-6 py-3 font-semibold text-white transition hover:bg-[#476457] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? (
                 <>
-                  <LoaderCircle size={17} className="animate-spin" />
+                  <LoaderCircle size={18} className="animate-spin" />
                   Registering...
                 </>
               ) : (
                 <>
-                  <Save size={17} />
+                  <Save size={18} />
                   Register Patient
                 </>
               )}
             </button>
           </div>
-        </form>
-      </motion.div>
-
-      <p className="text-center text-xs text-[#84958A]">
-        MediTrack · Patient Management System
-      </p>
+        </motion.form>
+      </div>
     </div>
   );
-}
+};
 
 export default AddPatient;
