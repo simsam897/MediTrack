@@ -1,5 +1,7 @@
+import mongoose from "mongoose";
 import { Patient } from "../models/patient.model.js";
 import { Visit } from "../models/visit.model.js";
+import Auth from "../models/auth.model.js";
 
 export const createPatient = async (req, res, next) => {
   try {
@@ -13,27 +15,63 @@ export const createPatient = async (req, res, next) => {
       bloodGroup,
       emergencyContactName,
       emergencyContactPhone,
+      assignedDoctor,
     } = req.body;
 
+    // Step 1: Validate required patient fields
     if (!name || !dateOfBirth || !gender || !phone || !address) {
       return res.status(400).json({
         success: false,
-        message:
-          "Name, date of birth, gender, phone, and address are requireds",
+        message: "Name, date of birth, gender, phone, and address are required",
       });
     }
 
+    // Step 2: Validate date of birth
     const dob = new Date(dateOfBirth);
 
     if (Number.isNaN(dob.getTime()) || dob > new Date()) {
       return res.status(400).json({
         success: false,
-        message: "Please enter valid date of birth",
+        message: "Please enter a valid date of birth",
       });
     }
 
+    // Step 3: Determine assigned doctor
+    let doctorId;
+
+    if (req.user.role === "doctor") {
+      // Logged-in doctor is automatically assigned
+      doctorId = req.user.userId || req.user._id;
+    } else {
+      // Admin and receptionist must provide a doctor ID
+      doctorId = assignedDoctor;
+    }
+
+    if (!doctorId || !mongoose.Types.ObjectId.isValid(doctorId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a valid doctor",
+      });
+    }
+
+    // Step 4: Verify selected doctor exists and is active
+    const doctor = await Auth.findOne({
+      _id: doctorId,
+      role: "doctor",
+      isActive: true,
+    });
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Selected doctor not found or inactive",
+      });
+    }
+
+    // Step 5: Generate patient ID
     const patientId = `PT-${Date.now()}`;
 
+    // Step 6: Create patient
     const patient = await Patient.create({
       patientId,
       name,
@@ -45,25 +83,38 @@ export const createPatient = async (req, res, next) => {
       bloodGroup,
       emergencyContactName,
       emergencyContactPhone,
+      assignedDoctor: doctor._id,
     });
 
     return res.status(201).json({
       success: true,
-      message: "patient created successfully",
+      message: "Patient created successfully",
       data: patient,
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    next(error);
   }
 };
 
-//get all patients
 export const getAllPatient = async (req, res, next) => {
   try {
-    const patients = await Patient.find().sort({ createdAt: -1 });
+    let filter = {};
+
+    // Admin can see all patients
+    if (req.user.role === "admin") {
+      filter = {};
+    }
+
+    // Doctor can see only their assigned patients
+    else if (req.user.role === "doctor") {
+      filter = {
+        assignedDoctor: req.user.userId || req.user._id,
+      };
+    }
+
+    const patients = await Patient.find(filter)
+      .populate("assignedDoctor", "userName email employeeId")
+      .sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,
@@ -84,12 +135,23 @@ export const getPatientByPatientId = async (req, res, next) => {
   try {
     const { patientId } = req.params;
 
-    const patient = await Patient.findOne({ patientId });
+    // Build patient filter
+    let filter = { patientId };
+
+    // Restrict doctors to their assigned patients
+    if (req.user.role === "doctor") {
+      filter.assignedDoctor = req.user.userId || req.user._id;
+    }
+
+    const patient = await Patient.findOne(filter).populate(
+      "assignedDoctor",
+      "userName email employeeId",
+    );
 
     if (!patient) {
       return res.status(404).json({
         success: false,
-        message: "patient id not found",
+        message: "Patient not found",
       });
     }
 
@@ -104,6 +166,7 @@ export const getPatientByPatientId = async (req, res, next) => {
     });
   } catch (error) {
     return res.status(500).json({
+      success: false,
       message: error.message,
     });
   }
@@ -112,22 +175,37 @@ export const getPatientByPatientId = async (req, res, next) => {
 export const getPatientProfile = async (req, res, next) => {
   try {
     const { patientId } = req.params;
-    const patient = await Patient.findOne({ patientId });
+
+    // Build patient filter
+    let filter = { patientId };
+
+    // Restrict doctors to their assigned patients
+    if (req.user.role === "doctor") {
+      filter.assignedDoctor = req.user.userId || req.user._id;
+    }
+
+    const patient = await Patient.findOne(filter).populate(
+      "assignedDoctor",
+      "userName email employeeId",
+    );
 
     if (!patient) {
       return res.status(404).json({
         success: false,
-        message: "patient not found",
+        message: "Patient not found",
       });
     }
 
-    const visits = await Visit.find({ patient: patient._id }).sort({
+    // Fetch visits belonging to this patient
+    const visits = await Visit.find({
+      patient: patient._id,
+    }).sort({
       visitDate: -1,
     });
 
     return res.status(200).json({
       success: true,
-      message: "Pateint Profile fetched  succesfully ",
+      message: "Patient profile fetched successfully",
       data: {
         patient,
         visits,
@@ -143,9 +221,14 @@ export const getPatientProfile = async (req, res, next) => {
 
 export const updatePatient = async (req, res, next) => {
   try {
+    // 1. Get patient ID from URL
     const { patientId } = req.params;
 
-    // Only allow these fields to be updated
+    // 2. Get logged-in user's information
+    const userId = req.user.userId || req.user._id;
+    const role = req.user.role;
+
+    // 3. Only allow these fields to be updated
     const allowedFields = [
       "name",
       "dateOfBirth",
@@ -158,6 +241,7 @@ export const updatePatient = async (req, res, next) => {
       "emergencyContactPhone",
     ];
 
+    // 4. Prepare update object
     const updateFields = {};
 
     allowedFields.forEach((field) => {
@@ -166,6 +250,7 @@ export const updatePatient = async (req, res, next) => {
       }
     });
 
+    // 5. Check whether at least one field was provided
     if (Object.keys(updateFields).length === 0) {
       return res.status(400).json({
         success: false,
@@ -173,15 +258,39 @@ export const updatePatient = async (req, res, next) => {
       });
     }
 
+    // 6. Validate date of birth if provided
+    if (updateFields.dateOfBirth !== undefined) {
+      const dob = new Date(updateFields.dateOfBirth);
+
+      if (Number.isNaN(dob.getTime()) || dob > new Date()) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide a valid date of birth",
+        });
+      }
+
+      updateFields.dateOfBirth = dob;
+    }
+
+    // 7. Create patient search filter
+    let filter = { patientId };
+
+    // Doctor can update only their assigned patients
+    if (role === "doctor") {
+      filter.assignedDoctor = userId;
+    }
+
+    // 8. Find and update patient
     const updatedPatient = await Patient.findOneAndUpdate(
-      { patientId },
+      filter,
       { $set: updateFields },
       {
         new: true,
         runValidators: true,
       },
-    );
+    ).populate("assignedDoctor", "userName email employeeId");
 
+    // 9. Check whether patient exists and is accessible
     if (!updatedPatient) {
       return res.status(404).json({
         success: false,
@@ -189,6 +298,7 @@ export const updatePatient = async (req, res, next) => {
       });
     }
 
+    // 10. Send success response
     return res.status(200).json({
       success: true,
       message: "Patient updated successfully",

@@ -47,10 +47,19 @@ const patientSchema = mongoose.Schema(
       enum: ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Unknown"],
       default: "Unknown",
     },
-
+    emergencyContactName: {
+      type: String,
+      trim: true,
+    },
     emergencyContactPhone: {
       type: String,
       trim: true,
+    },
+
+    assignedDoctor: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Auth",
+      required: true,
     },
   },
   { timestamps: true },
