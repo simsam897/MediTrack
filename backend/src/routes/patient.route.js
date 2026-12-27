@@ -1,7 +1,7 @@
-
 import express from "express";
 
 import {
+  assignDoctorToPatient,
   createPatient,
   deletePatient,
   getAllPatient,
@@ -24,7 +24,7 @@ router.post(
   verifyToken,
   checkPasswordChange,
   authorizeRoles("admin", "doctor", "receptionist"),
-  createPatient
+  createPatient,
 );
 
 // Get All Patients - Admin and Doctor
@@ -33,7 +33,7 @@ router.get(
   verifyToken,
   checkPasswordChange,
   authorizeRoles("admin", "doctor"),
-  getAllPatient
+  getAllPatient,
 );
 
 // Get Patient by Patient ID - Admin and Doctor
@@ -42,7 +42,7 @@ router.get(
   verifyToken,
   checkPasswordChange,
   authorizeRoles("admin", "doctor"),
-  getPatientByPatientId
+  getPatientByPatientId,
 );
 
 // Get Patient Profile - Admin and Doctor
@@ -51,7 +51,7 @@ router.get(
   verifyToken,
   checkPasswordChange,
   authorizeRoles("admin", "doctor"),
-  getPatientProfile
+  getPatientProfile,
 );
 
 // Update Patient - Admin, Doctor, Receptionist
@@ -60,7 +60,7 @@ router.put(
   verifyToken,
   checkPasswordChange,
   authorizeRoles("admin", "doctor", "receptionist"),
-  updatePatient
+  updatePatient,
 );
 
 // Delete Patient - Admin only
@@ -69,7 +69,13 @@ router.delete(
   verifyToken,
   checkPasswordChange,
   authorizeRoles("admin"),
-  deletePatient
+  deletePatient,
 );
-
+router.patch(
+  "/:patientId/assign-doctor",
+  verifyToken,
+  checkPasswordChange,
+  authorizeRoles("admin"),
+  assignDoctorToPatient,
+);
 export default router;

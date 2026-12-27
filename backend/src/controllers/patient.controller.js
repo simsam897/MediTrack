@@ -96,6 +96,58 @@ export const createPatient = async (req, res, next) => {
   }
 };
 
+export const assignDoctorToPatient = async (req, res, next) => {
+  try {
+    const { patientId } = req.params;
+    const { assignedDoctor } = req.body;
+
+    // 1. Validate doctor ID
+    if (!assignedDoctor || !mongoose.Types.ObjectId.isValid(assignedDoctor)) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid doctor ID is required",
+      });
+    }
+
+    // 2. Check whether the doctor exists and is active
+    const doctor = await Auth.findOne({
+      _id: assignedDoctor,
+      role: "doctor",
+      isActive: true,
+    });
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Active doctor not found",
+      });
+    }
+
+    // 3. Find patient and assign doctor
+    const patient = await Patient.findOneAndUpdate(
+      { patientId },
+      { $set: { assignedDoctor: doctor._id } },
+      { new: true, runValidators: true },
+    ).populate("assignedDoctor", "userName email employeeId");
+
+    if (!patient) {
+      return res.status(404).json({
+        success: false,
+        message: "Patient not found",
+      });
+    }
+
+    // 4. Send response
+    return res.status(200).json({
+      success: true,
+      message: "Doctor assigned to patient successfully",
+      data: patient,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getAllPatient = async (req, res, next) => {
   try {
     let filter = {};
@@ -175,15 +227,17 @@ export const getPatientByPatientId = async (req, res, next) => {
 export const getPatientProfile = async (req, res, next) => {
   try {
     const { patientId } = req.params;
+    const userId = req.user.userId || req.user._id;
 
-    // Build patient filter
+    // 1. Build patient filter
     let filter = { patientId };
 
-    // Restrict doctors to their assigned patients
+    // 2. Doctors can access only their assigned patients
     if (req.user.role === "doctor") {
-      filter.assignedDoctor = req.user.userId || req.user._id;
+      filter.assignedDoctor = userId;
     }
 
+    // 3. Find patient
     const patient = await Patient.findOne(filter).populate(
       "assignedDoctor",
       "userName email employeeId",
@@ -196,13 +250,22 @@ export const getPatientProfile = async (req, res, next) => {
       });
     }
 
-    // Fetch visits belonging to this patient
-    const visits = await Visit.find({
+    // 4. Build visit filter
+    let visitFilter = {
       patient: patient._id,
-    }).sort({
-      visitDate: -1,
-    });
+    };
 
+    // 5. Doctors can see only visits they created
+    if (req.user.role === "doctor") {
+      visitFilter.createdBy = userId;
+    }
+
+    // 6. Fetch visits
+    const visits = await Visit.find(visitFilter)
+      .populate("createdBy", "userName email")
+      .sort({ visitDate: -1 });
+
+    // 7. Return patient profile and visits
     return res.status(200).json({
       success: true,
       message: "Patient profile fetched successfully",

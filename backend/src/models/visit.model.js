@@ -33,32 +33,46 @@ const visitSchema = new mongoose.Schema(
       ref: "Patient",
       required: true,
     },
+
+    // Staff member who created this visit
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Auth",
+      required: true,
+    },
+
     visitDate: {
       type: Date,
       default: Date.now,
     },
+
     symptoms: {
       type: [String],
       required: true,
     },
+
     diagnosis: {
       type: String,
       required: true,
       trim: true,
     },
+
     doctorNotes: {
       type: String,
       trim: true,
     },
+
     medicines: {
       type: [medicineSchema],
       default: [],
     },
+
     totalActualCost: {
       type: Number,
       required: true,
       min: 0,
     },
+
     totalCharged: {
       type: Number,
       required: true,
