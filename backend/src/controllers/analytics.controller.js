@@ -1,14 +1,27 @@
 import { Visit } from "../models/visit.model.js";
 import { generateYearlyPDF } from "../utils/generateYearlyPdf.js";
 import { generateMonthlyPDF } from "../utils/genetrateMonthPdf.js";
+
+// Reusable filter for logged-in users
+const getVisitFilter = (req) => {
+  if (req.user.role === "doctor") {
+    return {
+      createdBy: req.user.userId || req.user._id,
+    };
+  }
+
+  // Admin and Accountant can see clinic-wide records
+  return {};
+};
+
+// 1. Monthly Analytics
 export const getMonthlyAnalytics = async (req, res, next) => {
   try {
     const { month, year } = req.query;
+
     const selectedMonth = Number(month);
     const selectedYear = Number(year);
 
-    const startDate = new Date(selectedYear, selectedMonth - 1, 1);
-    const endDate = new Date(selectedYear, selectedMonth, 1);
     if (
       !Number.isInteger(selectedMonth) ||
       selectedMonth < 1 ||
@@ -22,25 +35,32 @@ export const getMonthlyAnalytics = async (req, res, next) => {
       });
     }
 
-    const visits = await Visit.find({
+    const startDate = new Date(selectedYear, selectedMonth - 1, 1);
+    const endDate = new Date(selectedYear, selectedMonth, 1);
+
+    const visitFilter = {
+      ...getVisitFilter(req),
       visitDate: {
         $gte: startDate,
         $lt: endDate,
       },
-    })
+    };
+
+    const visits = await Visit.find(visitFilter)
       .populate("patient", "name")
       .sort({ visitDate: 1 });
 
-    const totalActualCost = visits.reduce((total, visit) => {
-      return total + visit.totalActualCost;
-    }, 0);
+    const totalActualCost = visits.reduce(
+      (total, visit) => total + visit.totalActualCost,
+      0,
+    );
 
-    const totalCharged = visits.reduce((total, visit) => {
-      return total + visit.totalCharged;
-    }, 0);
+    const totalCharged = visits.reduce(
+      (total, visit) => total + visit.totalCharged,
+      0,
+    );
 
     const totalProfit = totalCharged - totalActualCost;
-
     const totalVisits = visits.length;
 
     return res.status(200).json({
@@ -63,10 +83,10 @@ export const getMonthlyAnalytics = async (req, res, next) => {
   }
 };
 
+// 2. Yearly Analytics
 export const getYearlyAnalytics = async (req, res, next) => {
   try {
     const { year } = req.query;
-
     const selectedYear = Number(year);
 
     if (!Number.isInteger(selectedYear) || selectedYear < 2000) {
@@ -79,36 +99,36 @@ export const getYearlyAnalytics = async (req, res, next) => {
     const startDate = new Date(selectedYear, 0, 1);
     const endDate = new Date(selectedYear + 1, 0, 1);
 
-    const visits = await Visit.find({
+    const visitFilter = {
+      ...getVisitFilter(req),
       visitDate: {
         $gte: startDate,
         $lt: endDate,
       },
-    })
+    };
+
+    const visits = await Visit.find(visitFilter)
       .populate("patient", "name")
       .sort({ visitDate: 1 });
 
-    const totalActualCost = visits.reduce((total, visit) => {
-      return total + visit.totalActualCost;
-    }, 0);
+    const totalActualCost = visits.reduce(
+      (total, visit) => total + visit.totalActualCost,
+      0,
+    );
 
-    const totalCharged = visits.reduce((total, visit) => {
-      return total + visit.totalCharged;
-    }, 0);
+    const totalCharged = visits.reduce(
+      (total, visit) => total + visit.totalCharged,
+      0,
+    );
 
     const totalProfit = totalCharged - totalActualCost;
     const totalVisits = visits.length;
 
+    // Monthly breakdown using the same ownership filter
     const monthlyBreakdown = await Visit.aggregate([
       {
-        $match: {
-          visitDate: {
-            $gte: startDate,
-            $lt: endDate,
-          },
-        },
+        $match: visitFilter,
       },
-
       {
         $group: {
           _id: { $month: "$visitDate" },
@@ -117,7 +137,6 @@ export const getYearlyAnalytics = async (req, res, next) => {
           totalCharged: { $sum: "$totalCharged" },
         },
       },
-
       {
         $addFields: {
           totalProfit: {
@@ -125,7 +144,6 @@ export const getYearlyAnalytics = async (req, res, next) => {
           },
         },
       },
-
       {
         $sort: {
           _id: 1,
@@ -154,16 +172,14 @@ export const getYearlyAnalytics = async (req, res, next) => {
   }
 };
 
+// 3. Monthly PDF Report
 export const downloadMonthlyPDF = async (req, res, next) => {
-  console.log("Monthly PDF controller called");
-
   try {
     const { month, year } = req.query;
 
     const selectedMonth = Number(month);
     const selectedYear = Number(year);
 
-    // Validate month and year
     if (
       !Number.isInteger(selectedMonth) ||
       selectedMonth < 1 ||
@@ -177,33 +193,34 @@ export const downloadMonthlyPDF = async (req, res, next) => {
       });
     }
 
-    // Create date range
     const startDate = new Date(selectedYear, selectedMonth - 1, 1);
     const endDate = new Date(selectedYear, selectedMonth, 1);
 
-    // Fetch monthly visits
-    const visits = await Visit.find({
+    const visitFilter = {
+      ...getVisitFilter(req),
       visitDate: {
         $gte: startDate,
         $lt: endDate,
       },
-    })
+    };
+
+    const visits = await Visit.find(visitFilter)
       .populate("patient", "name")
       .sort({ visitDate: 1 });
 
-    // Calculate totals
-    const totalActualCost = visits.reduce((total, visit) => {
-      return total + visit.totalActualCost;
-    }, 0);
+    const totalActualCost = visits.reduce(
+      (total, visit) => total + visit.totalActualCost,
+      0,
+    );
 
-    const totalCharged = visits.reduce((total, visit) => {
-      return total + visit.totalCharged;
-    }, 0);
+    const totalCharged = visits.reduce(
+      (total, visit) => total + visit.totalCharged,
+      0,
+    );
 
     const totalProfit = totalCharged - totalActualCost;
     const totalVisits = visits.length;
 
-    // Prepare PDF data
     const reportData = {
       selectedMonth,
       selectedYear,
@@ -214,7 +231,6 @@ export const downloadMonthlyPDF = async (req, res, next) => {
       visits,
     };
 
-    // Generate PDF
     generateMonthlyPDF(res, reportData);
   } catch (error) {
     return res.status(500).json({
@@ -224,12 +240,12 @@ export const downloadMonthlyPDF = async (req, res, next) => {
   }
 };
 
+// 4. Yearly PDF Report
 export const downloadYearlyPDF = async (req, res, next) => {
   try {
     const { year } = req.query;
     const selectedYear = Number(year);
 
-    // 1. Validate year
     if (!Number.isInteger(selectedYear) || selectedYear < 2000) {
       return res.status(400).json({
         success: false,
@@ -237,41 +253,38 @@ export const downloadYearlyPDF = async (req, res, next) => {
       });
     }
 
-    // 2. Create date range
     const startDate = new Date(selectedYear, 0, 1);
     const endDate = new Date(selectedYear + 1, 0, 1);
 
-    // 3. Fetch all visits for the selected year
-    const visits = await Visit.find({
+    const visitFilter = {
+      ...getVisitFilter(req),
       visitDate: {
         $gte: startDate,
         $lt: endDate,
       },
-    })
+    };
+
+    const visits = await Visit.find(visitFilter)
       .populate("patient", "name")
       .sort({ visitDate: 1 });
 
-    // 4. Calculate yearly totals
-    const totalActualCost = visits.reduce((total, visit) => {
-      return total + visit.totalActualCost;
-    }, 0);
+    const totalActualCost = visits.reduce(
+      (total, visit) => total + visit.totalActualCost,
+      0,
+    );
 
-    const totalCharged = visits.reduce((total, visit) => {
-      return total + visit.totalCharged;
-    }, 0);
+    const totalCharged = visits.reduce(
+      (total, visit) => total + visit.totalCharged,
+      0,
+    );
 
     const totalProfit = totalCharged - totalActualCost;
     const totalVisits = visits.length;
 
-    // 5. Calculate monthly breakdown
+    // Monthly breakdown with the same ownership filter
     const monthlyBreakdown = await Visit.aggregate([
       {
-        $match: {
-          visitDate: {
-            $gte: startDate,
-            $lt: endDate,
-          },
-        },
+        $match: visitFilter,
       },
       {
         $group: {
@@ -289,11 +302,12 @@ export const downloadYearlyPDF = async (req, res, next) => {
         },
       },
       {
-        $sort: { _id: 1 },
+        $sort: {
+          _id: 1,
+        },
       },
     ]);
 
-    // 6. Prepare report data
     const reportData = {
       selectedYear,
       totalVisits,
@@ -304,7 +318,6 @@ export const downloadYearlyPDF = async (req, res, next) => {
       monthlyBreakdown,
     };
 
-    // 7. Generate PDF
     generateYearlyPDF(res, reportData);
   } catch (error) {
     return res.status(500).json({
