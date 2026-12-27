@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { useSelector } from "react-redux";
+import { Link, useNavigate } from "react-router-dom";
+import { useSelector, useDispatch } from "react-redux";
 import {
   Menu,
   Bell,
@@ -9,9 +9,13 @@ import {
   ChevronDown,
   LogOut,
 } from "lucide-react";
+import { logoutUser } from "../features/auth/authSlice";
 
 function Navbar({ onMenuClick }) {
   const [profileOpen, setProfileOpen] = useState(false);
+
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
 
   const { user } = useSelector((state) => state.auth);
 
@@ -24,6 +28,17 @@ function Navbar({ onMenuClick }) {
     .join("")
     .slice(0, 2)
     .toUpperCase();
+
+  const handleLogout = async () => {
+    try {
+      await dispatch(logoutUser()).unwrap();
+
+      setProfileOpen(false);
+      navigate("/signin", { replace: true });
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  };
 
   return (
     <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-[#C9D8CE] bg-[#DCE7DF]/95 px-4 backdrop-blur-md sm:px-6 lg:px-8">
@@ -106,6 +121,7 @@ function Navbar({ onMenuClick }) {
                   <p className="text-xs capitalize text-gray-500">{userRole}</p>
                 </div>
 
+                {/* My Profile */}
                 <Link
                   to="/my-profile"
                   onClick={() => setProfileOpen(false)}
@@ -114,6 +130,15 @@ function Navbar({ onMenuClick }) {
                   <UserRound size={17} />
                   My Profile
                 </Link>
+
+                {/* Logout */}
+                <button
+                  onClick={handleLogout}
+                  className="flex w-full items-center gap-3 border-t border-[#E5ECE7] px-4 py-3 text-sm font-medium text-red-600 transition hover:bg-red-50"
+                >
+                  <LogOut size={17} />
+                  Logout
+                </button>
               </div>
             </>
           )}
