@@ -97,7 +97,7 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: "patients/add",
+        path: "addpatient",
         element: (
           <ProtectedRoute allowedRoles={["admin", "doctor", "receptionist"]}>
             <AddPatient />

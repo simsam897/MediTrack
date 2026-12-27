@@ -13,6 +13,22 @@ import {
 
 import { changePassword, getCurrentUser } from "../../features/auth/authSlice";
 
+const getRoleHomePath = (role) => {
+  switch (role?.toLowerCase()) {
+    case "admin":
+    case "doctor":
+      return "/dashboard";
+
+    case "receptionist":
+      return "/addpatient";
+
+    case "accountant":
+      return "/analytics";
+
+    default:
+      return "/signin";
+  }
+};
 const ChangePassword = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -72,10 +88,22 @@ const ChangePassword = () => {
       await dispatch(changePassword(formData)).unwrap();
 
       // Step 2: Refresh authenticated user information
-      await dispatch(getCurrentUser()).unwrap();
+      const response = await dispatch(getCurrentUser()).unwrap();
 
-      // Step 3: Redirect to dashboard
-      navigate("/dashboard", { replace: true });
+      const user = response?.user || response?.data?.user || response?.data;
+
+      if (!user) {
+        throw new Error("Unable to fetch user details.");
+      }
+
+      // Step 3: Redirect according to user role
+      const destination = getRoleHomePath(user.role);
+
+      if (destination === "/signin") {
+        throw new Error("Invalid user role. Please contact administrator.");
+      }
+
+      navigate(destination, { replace: true });
     } catch (err) {
       setFormError(
         typeof err === "string"
@@ -84,7 +112,6 @@ const ChangePassword = () => {
       );
     }
   };
-
 
   return (
     <motion.div
@@ -183,6 +210,7 @@ const ChangePassword = () => {
             visible={showPasswords.current}
             toggle={() => togglePassword("current")}
             autoComplete="current-password"
+            onChange={handleChange}
           />
 
           <PasswordInput
@@ -193,6 +221,7 @@ const ChangePassword = () => {
             visible={showPasswords.new}
             toggle={() => togglePassword("new")}
             autoComplete="new-password"
+            onChange={handleChange}
           />
 
           <PasswordInput
@@ -203,6 +232,7 @@ const ChangePassword = () => {
             visible={showPasswords.confirm}
             toggle={() => togglePassword("confirm")}
             autoComplete="new-password"
+            onChange={handleChange}
           />
 
           <p className="text-xs text-gray-400">

@@ -29,7 +29,7 @@ const navigation = [
   },
   {
     name: "Add Patient",
-    path: "/patients/add",
+    path: "/addpatient",
     icon: UserPlus,
     roles: ["admin", "doctor", "receptionist"],
   },
@@ -60,15 +60,21 @@ const navigation = [
 ];
 
 function Sidebar({ isOpen, onClose }) {
-  // Get logged-in user from Redux
   const auth = useSelector((state) => state.auth);
 
-  // Support common current-user state names
-  const currentUser = auth?.user || auth?.currentUser || auth?.user?.data;
+  // Get authenticated user from Redux
+  const currentUser =
+    auth?.user?.data ||
+    auth?.user?.user ||
+    auth?.user ||
+    auth?.currentUser?.data ||
+    auth?.currentUser ||
+    null;
 
-  const userRole = currentUser?.role;
+  // Normalize role to lowercase
+  const userRole = currentUser?.role?.toLowerCase();
 
-  // Show only links permitted for the logged-in role
+  // Filter navigation links according to role
   const filteredNavigation = navigation.filter((item) =>
     item.roles.includes(userRole),
   );
@@ -107,6 +113,7 @@ function Sidebar({ isOpen, onClose }) {
           </div>
 
           <button
+            type="button"
             onClick={onClose}
             className="text-[#DCE7DF] hover:text-white md:hidden"
           >
@@ -115,38 +122,40 @@ function Sidebar({ isOpen, onClose }) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 space-y-2 overflow-y-auto px-4 py-7">
+        <nav className="flex-1 overflow-y-auto px-4 py-7">
           <p className="mb-5 px-3 text-[11px] font-semibold uppercase tracking-[2px] text-[#A8BFAE]">
             Main Menu
           </p>
 
-          {filteredNavigation.map((item) => {
-            const Icon = item.icon;
+          <div className="space-y-2">
+            {filteredNavigation.map((item) => {
+              const Icon = item.icon;
 
-            return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                onClick={onClose}
-                className={({ isActive }) =>
-                  `group flex items-center gap-3 rounded-xl px-4 py-3
-                  text-sm font-medium transition-all duration-200
-                  ${
-                    isActive
-                      ? "bg-[#DCE7DF] text-[#23483F] shadow-md"
-                      : "text-[#D0DDD4] hover:bg-white/10 hover:text-white"
-                  }`
-                }
-              >
-                <Icon
-                  size={19}
-                  className="shrink-0 transition-transform duration-200 group-hover:scale-110"
-                />
+              return (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  onClick={onClose}
+                  className={({ isActive }) =>
+                    `group flex items-center gap-3 rounded-xl px-4 py-3
+                    text-sm font-medium transition-all duration-200
+                    ${
+                      isActive
+                        ? "bg-[#DCE7DF] text-[#23483F] shadow-md"
+                        : "text-[#D0DDD4] hover:bg-white/10 hover:text-white"
+                    }`
+                  }
+                >
+                  <Icon
+                    size={19}
+                    className="shrink-0 transition-transform duration-200 group-hover:scale-110"
+                  />
 
-                {item.name}
-              </NavLink>
-            );
-          })}
+                  {item.name}
+                </NavLink>
+              );
+            })}
+          </div>
         </nav>
 
         {/* Bottom section */}

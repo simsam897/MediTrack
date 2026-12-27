@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -11,7 +12,28 @@ import {
   Activity,
 } from "lucide-react";
 
-import { signinUser, getCurrentUser } from "../../features/auth/authSlice";
+import {
+  signinUser,
+  getCurrentUser,
+} from "../../features/auth/authSlice";
+
+// Redirect users according to their roles
+const getRoleHomePath = (role) => {
+  switch (role?.toLowerCase()) {
+    case "admin":
+    case "doctor":
+      return "/dashboard";
+
+    case "receptionist":
+      return "/addpatient";
+
+    case "accountant":
+      return "/analytics";
+
+    default:
+      return null;
+  }
+};
 
 const Signin = () => {
   const dispatch = useDispatch();
@@ -43,29 +65,41 @@ const Signin = () => {
     setFormError("");
 
     try {
-      // Step 1: Sign in and receive authentication cookie
+      // Step 1: Sign in
       await dispatch(signinUser(formData)).unwrap();
 
-      // Step 2: Fetch the authenticated user's details
+      // Step 2: Fetch authenticated user details
       const response = await dispatch(getCurrentUser()).unwrap();
 
-      const user = response?.user || response?.data?.user || response?.data;
+      const user =
+        response?.user ||
+        response?.data?.user ||
+        response?.data;
 
-      if (!user) {
-        throw new Error("Unable to fetch user details");
+      if (!user?.role) {
+        throw new Error("Unable to fetch authenticated user details.");
       }
 
-      // Step 3: Force password change on first login
+      // Step 3: Check whether password change is required
       if (user.mustChangePassword) {
         navigate("/change-password", { replace: true });
-      } else {
-        navigate("/dashboard", { replace: true });
+        return;
       }
+
+      // Step 4: Redirect according to user role
+      const destination = getRoleHomePath(user.role);
+
+      if (!destination) {
+        throw new Error("Invalid user role. Please contact administrator.");
+      }
+
+      navigate(destination, { replace: true });
+
     } catch (err) {
       setFormError(
         typeof err === "string"
           ? err
-          : err?.message || "Unable to sign in. Please try again.",
+          : err?.message || "Unable to sign in. Please try again."
       );
     }
   };
@@ -114,12 +148,16 @@ const Signin = () => {
             MediTrack
           </h1>
 
-          <p className="text-sm text-gray-500 mt-1">Clinic Management System</p>
+          <p className="text-sm text-gray-500 mt-1">
+            Clinic Management System
+          </p>
         </motion.div>
 
         {/* Heading */}
         <div className="mb-7">
-          <h2 className="text-2xl font-semibold text-gray-800">Welcome Back</h2>
+          <h2 className="text-2xl font-semibold text-gray-800">
+            Welcome Back
+          </h2>
 
           <p className="text-sm text-gray-500 mt-2">
             Sign in to access your staff account.
@@ -200,7 +238,7 @@ const Signin = () => {
 
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
+                onClick={() => setShowPassword((prev) => !prev)}
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#23483F]"
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
