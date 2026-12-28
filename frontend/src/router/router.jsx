@@ -1,9 +1,12 @@
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter, Navigate, Outlet } from "react-router-dom";
 
 // Layouts
 import AuthLayout from "../Layout/AuthLayout";
 import MainLayout from "../Layout/MainLayout";
 import ProtectedRoute from "../Layout/ProtectedRoute";
+
+// Public page
+import LandingPage from "../pages/LandingPage";
 
 // Authentication pages
 import Signin from "../pages/authPages/Signin";
@@ -25,13 +28,23 @@ import Analytics from "../pages/Analytics";
 import Reports from "../pages/Reports";
 
 import StaffList from "../pages/staffPages/StaffList";
-import CreateStaff from "../pages/staffPages/CreateStaff";
+import CreateStaff from "../pages/staffPages/CreatStaff";
 import EditStaff from "../pages/staffPages/EditStaff";
-
-// My Profile
 import MyProfile from "../pages/staffPages/MyProfile";
 
 const router = createBrowserRouter([
+  // Public routes
+  {
+    path: "/",
+    element: <Outlet />,
+    children: [
+      {
+        index: true,
+        element: <LandingPage />,
+      },
+    ],
+  },
+
   // Authentication routes
   {
     element: <AuthLayout />,
@@ -60,11 +73,6 @@ const router = createBrowserRouter([
       </ProtectedRoute>
     ),
     children: [
-      {
-        index: true,
-        element: <Navigate to="/dashboard" replace />,
-      },
-
       // My Profile - All roles
       {
         path: "my-profile",
@@ -201,6 +209,12 @@ const router = createBrowserRouter([
         ),
       },
     ],
+  },
+
+  // Unknown URLs
+  {
+    path: "*",
+    element: <Navigate to="/" replace />,
   },
 ]);
 
