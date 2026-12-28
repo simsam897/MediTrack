@@ -1,7 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 
 // Layouts
-import AuthLayout from "../Layout/authLayout";
+import AuthLayout from "../Layout/AuthLayout";
 import MainLayout from "../Layout/MainLayout";
 import ProtectedRoute from "../Layout/ProtectedRoute";
 
@@ -25,7 +25,7 @@ import Analytics from "../pages/Analytics";
 import Reports from "../pages/Reports";
 
 import StaffList from "../pages/staffPages/StaffList";
-import CreateStaff from "../pages/staffPages/CreatStaff";
+import CreateStaff from "../pages/staffPages/CreateStaff";
 import EditStaff from "../pages/staffPages/EditStaff";
 
 // My Profile
