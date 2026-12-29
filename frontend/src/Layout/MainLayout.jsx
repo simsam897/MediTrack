@@ -13,21 +13,28 @@ function MainLayout() {
   const closeSidebar = () => setIsSidebarOpen(false);
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="flex min-h-screen w-full min-w-0 overflow-x-hidden bg-slate-50">
+      {/* Sidebar */}
       <Sidebar isOpen={isSidebarOpen} onClose={closeSidebar} />
 
-      <div className="flex min-h-screen flex-col md:ml-64">
+      {/* Main Content */}
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col md:ml-64">
+        {/* Navbar */}
         <Navbar onMenuClick={openSidebar} />
 
+        {/* Page Content */}
         <motion.main
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
-          className="flex-1 p-4 sm:p-6 lg:p-8"
+          className="min-w-0 flex-1 overflow-x-hidden p-3 sm:p-4 lg:p-5 xl:p-6"
         >
-          <Outlet />
+          <div className="mx-auto w-full min-w-0 max-w-[1400px]">
+            <Outlet />
+          </div>
         </motion.main>
 
+        {/* Footer */}
         <Footer />
       </div>
     </div>
