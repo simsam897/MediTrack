@@ -19,7 +19,7 @@ export const fetchPatientProfile = createAsyncThunk(
   "patients/fetchPatientProfile",
   async (patientId, thunkAPI) => {
     try {
-      const response = await API.get(`/${patientId}/profile`);
+      const response = await API.get(`/patient/${patientId}/profile`);
       return response.data.data;
     } catch (error) {
       return thunkAPI.rejectWithValue(
